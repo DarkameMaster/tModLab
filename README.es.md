@@ -21,6 +21,8 @@ Windows, Terraria y tModLoader de Steam (con Steam abierto) y el SDK de .NET 8, 
 ## Empezar
 
 ```
+git clone https://github.com/DarkameMaster/tModLab
+cd tModLab
 tmodlab doctor
 tmodlab run examples/scenarios/sample --mod examples/SampleMod
 tmodlab smoke --mod "C:\ruta\a\TuMod"

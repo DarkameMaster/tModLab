@@ -31,6 +31,8 @@ Nothing else: no Python, no packages, nothing to install in your tModLoader.
 ## Start
 
 ```
+git clone https://github.com/DarkameMaster/tModLab
+cd tModLab
 tmodlab doctor
 tmodlab run examples/scenarios/sample --mod examples/SampleMod
 tmodlab smoke --mod "C:\path\to\YourMod"

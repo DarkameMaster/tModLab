@@ -44,7 +44,7 @@ sealed class Routine
 /// <summary>Reads the request of the command line tool and carries it out from the menu to the exit.</summary>
 static class Runner
 {
-	internal static bool Loaded, Idle;
+	internal static bool Loaded, Idle, Fast;
 	internal static JObject Request;
 	internal static string[] Mods = Array.Empty<string>();
 	static Routine main;
@@ -175,11 +175,11 @@ static class Runner
 		else {
 			Report.Phase = "steps";
 			Main.rand = new UnifiedRandom((int?)s["seed"] ?? 1);
-			Main.superFast = (string)s["speed"] == "max";
+			Fast = (string)s["speed"] == "max";
 			long start = Report.Ticks;
 			var steps = new JArray();
 			yield return Steps((JArray)s["steps"], steps, start + ((int?)s["timeout"] ?? 7200));
-			Main.superFast = false;
+			Fast = false;
 			LabInput.Reset();
 			result["ticks"] = Report.Ticks - start;
 			Judge(result, steps, ((JArray)s["steps"]).Count, (bool?)s["allow_exceptions"] ?? false);
@@ -210,7 +210,7 @@ static class Runner
 			errors.Length > 0 ? ("INCONCLUSIVE", First(errors)) :
 			steps.Count < total ? ("INCONCLUSIVE", $"Only {steps.Count} of {total} steps ran.") :
 			checks == 0 ? ("INCONCLUSIVE", "No step checks anything. Add expect, wait_until, expect_always, expect_chat or smoke.") :
-			("PASS", $"{checks} check(s) satisfied.");
+			("PASS", checks == 1 ? (string)steps.First(x => (bool?)x["check"] == true)["detail"] : $"{checks} checks satisfied.");
 		result["verdict"] = v;
 		result["reason"] = why;
 		result["checks"] = checks;

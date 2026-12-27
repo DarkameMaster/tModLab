@@ -1,0 +1,1 @@
+{ "name": "wrong", "stepz": [], "steps": [{ "op": "expct", "probe": "player.life" }, { "op": "wait" }, { "op": "wait", "ticks": "5" }, { "op": "wait", "ticks": -5 }, { "op": "set_time", "time": "noonish" }, { "op": "give", "itm": "Gel" }] }

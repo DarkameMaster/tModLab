@@ -302,7 +302,20 @@ static class Program
 				break;
 			}
 			// The game died in one scenario: that one gets the blame and the rest run in a new game.
-			string phase = (string)Files.Read(Path.Combine(dir, "heartbeat.json"))?["phase"], step = (string)Files.Read(Path.Combine(dir, "heartbeat.json"))?["step"];
+			string phase = (string)Files.Read(Path.Combine(dir, "heartbeat.json"))?["phase"], step = File.Exists(Path.Combine(dir, "step.txt")) ? File.ReadAllText(Path.Combine(dir, "step.txt")) : null;
+			if (kind != "limit" && step?.StartsWith("smoke ") == true && part <= 10) {
+				// One piece of content took the game down. Note it and go on with the next one.
+				string[] piece = step.Split(' ', 3);
+				var op = scenarios[results.Count]["steps"].AsArray().First(x => (string)x["op"] == "smoke").AsObject();
+				if (op["known"] == null)
+					op["known"] = new JsonArray();
+				foreach (var e in Events(dir).Where(e => (string)e["type"] == "smoke_problem"))
+					op["known"].AsArray().Add(new JsonObject { ["content"] = (string)e["content"], ["kind"] = (string)e["kind"], ["exceptions"] = (int)e["exceptions"], ["problem"] = (string)e["problem"] });
+				op["known"].AsArray().Add(new JsonObject { ["content"] = piece[2], ["kind"] = piece[1], ["problem"] = kind == "crash" ? "crashes the game: " + detail.Split('\n')[0] : "freezes the game" });
+				op["resume_after"] = piece[1] + " " + piece[2];
+				Say($"{piece[2]} {(kind == "crash" ? "crashed" : "froze")} the game.");
+				continue;
+			}
 			bool guilty = kind == "crash" || kind == "hang" && phase == "steps";
 			var bad = Broken(scenarios[results.Count], guilty ? "FAIL" : "INCONCLUSIVE", (kind == "crash" ? $"The game crashed at step {step}. " : "") + detail);
 			bad["ended_by"] = kind;

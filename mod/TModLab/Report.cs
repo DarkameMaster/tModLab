@@ -16,7 +16,20 @@ static class Report
 	internal static string Dir;
 	internal static readonly List<string> ChatLines = new();
 	internal static long Updates, Ticks;
-	internal static string Phase = "loading", Scenario, Step;
+	internal static string Phase = "loading", Scenario;
+	static string step;
+
+	/// <summary>Written at once, not with the heartbeat: if the game dies in this step, the tool must know which one it was.</summary>
+	internal static string Step {
+		get => step;
+		set {
+			step = value;
+			try {
+				File.WriteAllText(Path.Combine(Dir, "step.txt"), value ?? "");
+			}
+			catch (IOException) { }
+		}
+	}
 	static readonly object gate = new();
 	static volatile bool stop;
 

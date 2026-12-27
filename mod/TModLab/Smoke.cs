@@ -13,17 +13,19 @@ namespace TModLab;
 /// <summary>Tries all the content of a mod, one piece at a time, and blames each exception on the piece that was being tried.</summary>
 static class Smoke
 {
-	static readonly string[] Kinds = { "items", "npcs", "projectiles", "tiles", "walls", "buffs" };
+	static readonly string[] Kinds = { "items", "npcs", "tiles", "walls", "buffs", "projectiles" };
 
 	internal static IEnumerator Run(JObject a, JObject r) {
 		string name = (string)a["mod"] ?? Runner.Mods.FirstOrDefault() ?? throw new StepError("Say which mod.");
 		if (!ModLoader.TryGetMod(name, out Mod mod))
 			throw new StepError($"The mod \"{name}\" is not loaded.");
-		string[] kinds = a["kinds"]?.Select(k => (string)k).ToArray() ?? Kinds;
+		string[] kinds = a["kinds"]?.Select(k => (string)k).ToArray() ?? Kinds[..5];
 		int ticks = (int?)a["ticks"] ?? 45, max = (int?)a["max"] ?? int.MaxValue, tried = 0;
 		string only = (string)a["only"];
 		bool Fits(ModType m) => only == null || m.Name.Contains(only, StringComparison.OrdinalIgnoreCase);
-		var problems = new JArray();
+		// After a freeze or a crash the tool starts another game, which goes on after the guilty piece.
+		string resume = (string)a["resume_after"];
+		var problems = a["known"] as JArray is { } known ? (JArray)known.DeepClone() : new JArray();
 		var counts = new JObject();
 		Vector2 home = Main.LocalPlayer.position;
 		bool god = LabPlayer.God;
@@ -42,6 +44,11 @@ static class Smoke
 			int n = 0;
 			foreach (var (content, routine) in work.Take(max).ToArray()) {
 				n++;
+				if (resume != null) {
+					if (resume == kind + " " + content)
+						resume = null;
+					continue;
+				}
 				Report.Step = $"smoke {kind} {content}";
 				int before = Faults.Unhandled();
 				var run = new Routine(routine);
@@ -60,8 +67,10 @@ static class Smoke
 				Clean(home);
 				yield return Wait.Tick;
 				int thrown = Faults.Unhandled() - before;
-				if (thrown > 0 || broke != null)
-					problems.Add(new JObject { ["content"] = content, ["kind"] = kind, ["exceptions"] = thrown, ["problem"] = broke ?? Faults.Snapshot().LastOrDefault(f => !f.Handled && f.Step == Report.Step)?.Where ?? "see exceptions" });
+				if (thrown > 0 || broke != null) {
+					problems.Add(new JObject { ["content"] = content, ["kind"] = kind, ["exceptions"] = thrown, ["problem"] = Faults.Snapshot().LastOrDefault(f => !f.Handled && f.Step == Report.Step) is { } f ? $"{f.Type} at {f.Where}" : broke ?? "see exceptions" });
+					Report.Event("smoke_problem", (JObject)problems.Last.DeepClone());
+				}
 			}
 			counts[kind] = n;
 			tried += n;
@@ -72,7 +81,7 @@ static class Smoke
 		if (tried == 0)
 			throw new StepError($"{name} has no content of the kinds asked for.");
 		if (problems.Count > 0)
-			throw new StepFail($"{problems.Count} of {tried} pieces of content have problems: {string.Join("; ", problems.Take(6).Select(p => $"{p["content"]} ({p["problem"]})"))}");
+			throw new StepFail($"{problems.Count} of {tried} pieces of content have problems: {string.Join("; ", problems.Take(12).Select(p => $"{p["content"]} ({p["problem"]})"))}");
 		r["detail"] = $"{tried} pieces of content tried without exceptions";
 	}
 

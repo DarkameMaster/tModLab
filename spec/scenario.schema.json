@@ -1349,7 +1349,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Any of items, npcs, projectiles, tiles, walls, buffs. Default: all."
+              "description": "Any of items, npcs, tiles, walls, buffs, projectiles. Default: all but projectiles, which are only thrown by the items and NPCs that use them; alone, without their owner, many fail without being a bug."
             },
             "ticks": {
               "type": "integer",
@@ -1377,7 +1377,7 @@
             "op"
           ],
           "title": "smoke",
-          "description": "Tries every item, NPC, projectile, tile, wall and buff of a mod and reports which ones throw exceptions."
+          "description": "Tries every item, NPC, tile, wall and buff of a mod, one by one, and reports which ones throw exceptions, freeze or crash the game."
         }
       ]
     },

@@ -1,0 +1,74 @@
+# tModLab for AI agents
+
+You can compile a tModLoader mod, run it in the real game and get a verdict, without a person looking at the screen. Everything happens in a separate save folder: the user's mods, characters, worlds and settings are not touched.
+
+All commands: `tmodlab.cmd <command>` on Windows, `sh tmodlab.sh <command>` elsewhere. Add `--json` for a machine-readable report. **Read the exit code, not only the text.**
+
+| Exit code | Verdict | What you do |
+|---|---|---|
+| 0 | PASS | At least one check looked at the game and was satisfied, and the mod threw nothing. |
+| 1 | FAIL | The mod did not do what the scenario demands, threw, froze, crashed or did not load. Fix the mod. |
+| 2 | INCONCLUSIVE | Nothing was proved: a wrong name, no checks, a timeout. **Fix the scenario. Never report this as success.** |
+| 3 | BUILD_ERROR | It does not compile. File and line are in the message. |
+| 4 | LAB_ERROR | The PC is not ready (Steam closed, lab in use...). Run `doctor`. |
+| 64 | USAGE_ERROR | Wrong command or malformed scenario. The message says where. |
+
+## The loop
+
+1. `doctor` once.
+2. `smoke --mod <folder> --fast` after each change: uses every item, spawns and kills every NPC, places every tile and wall, applies every buff. About 10 s to start the game, then hundreds of pieces of content in seconds.
+3. `inspect --mod <folder>` when you need exact names (`MyMod/MyItem`), recipes, commands or keybinds.
+4. Write a scenario for the behaviour you changed (below) and `run <file> --mod <folder>`.
+5. To explore, use live mode: `up --mod <folder>`, then as many `do '<json>'` as you want (about 0.1 s each plus game time; the world is frozen between orders), then `down`. After editing the code: `down`, `up`.
+6. Prove that your test can fail: break the feature on purpose, or run the scenario before writing the fix, and see FAIL.
+
+Fewer game starts are cheaper: put many scenarios in one `run`. Each gets a new character and a new world. Static fields of the mod survive from one scenario to the next.
+
+## A scenario
+
+```json
+{
+  "name": "staff-burns-slimes",
+  "player": { "life": 400, "mana": 200, "items": ["MyMod/FireStaff"] },
+  "steps": [
+    { "op": "spawn_npc", "npc": "BlueSlime", "at": { "dx": 10 }, "as": "slime", "still": true, "life": 500 },
+    { "op": "use_item", "item": "MyMod/FireStaff", "times": 2, "aim": { "npc": "slime" } },
+    { "op": "wait_until", "probe": "npc[slime].life", "is": "<", "value": 500, "timeout": 120 },
+    { "op": "expect", "probe": "buff[OnFire@slime]", "is": ">", "value": 0 }
+  ]
+}
+```
+
+- Positions are in tiles. `dx`/`dy` are relative to the player's feet; `dy` negative is up. Times are in ticks, 60 per second.
+- The world is flat by default: grassless dirt from the player's feet down, midday, no natural spawns. The player starts with exactly the items you list.
+- Names: vanilla content by its internal name (`BlueSlime`, `OnFire`, `WorkBenches`), mod content as `ModName/ClassName`. A wrong name gives suggestions.
+- `expect` failures are noted and the scenario goes on. A failed `wait_until` or action stops it. Every failure leaves a screenshot.
+- Prefer `wait_until` over `wait` + `expect`: it does not depend on exact timing.
+- `use_item` presses the real button, so mana, ammo, `CanUseItem` and cooldowns apply. If the weapon must refuse, add `"allow_refusal": true` and check that nothing happened.
+
+`ops` prints every operation and probe with an example; `ops <name>` prints one. `schema` prints the JSON schema. `validate <file>` checks a scenario without opening the game.
+
+## Reading the mod's own state
+
+Probes reach fields and properties, private ones too:
+
+- `modplayer[MyMod/MyPlayer].charge`, `modsystem[MyMod/MySystem].wave`, `modconfig[MyMod/MyConfig].Power`
+- `npc[boss].ModNPC.phase`, `projectile[bolt].ModProjectile.bounces`
+- `static[MyMod:MyMod.Rules].Count`; `static[Terraria:Terraria.Main].invasionType` for the game
+- `player.velocity.X`, `npc[boss].ai[0]`, `tile[+3,0].type`, `count.projectile[MyMod/Bolt]`
+
+`set` writes them, `call` runs a static method, `mod_call` uses `Mod.Call`, `command` runs a chat command, and `control` holds keys, mod keybinds included (`"MyMod/Dash"`).
+
+## Exceptions
+
+Terraria hides many exceptions: the player only sees an item that does nothing. The lab sees them all. An exception that leaves the mod's code makes the scenario FAIL even if every check passed, with type, file, line and stack. An exception that the mod catches itself is listed with `handled_by_mod: true` and does not count.
+
+In `smoke`, NPCs that are parts of a boss are spawned alone, without the boss. An exception there is real, but may be impossible in normal play: check before you "fix" it.
+
+## Limits you must tell the user about
+
+- Tested on Windows with the Steam version. Linux and macOS code paths exist and nobody has run them.
+- Single player only. Nothing here proves that netcode works.
+- It does not judge looks, sound or fun. Look at the screenshots yourself (`screenshots` in the report), and say what you could not check.
+- A PASS covers only what the scenario checks.
+- The game window opens behind the others, muted, without taking the focus. While it runs, Steam shows the user as playing tModLoader.

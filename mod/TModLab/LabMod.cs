@@ -26,9 +26,13 @@ public class LabMod : Mod
 		On_Main.DoUpdate += (On_Main.orig_DoUpdate orig, Main self, ref GameTime time) => {
 			setActive.Invoke(self, yes);
 			self.InactiveSleepTime = TimeSpan.Zero;
-			Runner.BeforeUpdate();
-			orig(self, ref time);
-			Runner.Frame();
+			long start = Stopwatch.GetTimestamp();
+			do {
+				Runner.BeforeUpdate();
+				orig(self, ref time);
+				Runner.Frame();
+				// At top speed several updates share one drawn frame, as the game itself does when it falls behind.
+			} while (Runner.Fast && !Main.gameMenu && !Shots.Busy && Stopwatch.GetElapsedTime(start).TotalMilliseconds < 25);
 		};
 		On_Main.DoUpdateInWorld += (orig, self, watch) => {
 			if (Runner.Idle)

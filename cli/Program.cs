@@ -87,7 +87,7 @@ static class Program
 			}
 			return args[0] switch {
 				"doctor" => Doctor(), "build" => Build(), "smoke" => Smoke(), "run" => Run(), "inspect" => Inspect(), "up" => Up(), "do" => Do(), "down" => Down(),
-				"validate" => Validate(), "ops" => Ops(), "schema" => Print(Spec.Schema().ToJsonString(pretty)), "new" => New(), "version" => Print("tmodlab 0.1.0"),
+				"validate" => Validate(), "ops" => Ops(), "schema" => Print(Spec.Schema().ToJsonString(pretty)), "new" => New(), "version" => Print("tmodlab 0.2.0"),
 				_ => throw new LabException($"There is no command \"{args[0]}\".{Spec.Closest(args[0], new[] { "doctor", "build", "smoke", "run", "inspect", "up", "do", "down", "validate", "ops", "schema", "new" })} See tmodlab help.", Exit.Usage)
 			};
 		}
@@ -295,15 +295,21 @@ static class Program
 		string run = NewRun(lab), version = null;
 		JsonNode loaded = null;
 		var logErrors = new JsonArray();
-		for (int part = 1; results.Count < scenarios.Count; part++) {
-			var left = scenarios.Skip(results.Count).ToList();
+		void Errors(string log) {
+			foreach (var e in LogErrors(log))
+				if (logErrors.Count < 20)
+					logErrors.Add(e);
+		}
+		// One game runs all the scenarios of one player; each multiplayer one opens its own games afterwards.
+		int alone = scenarios.Count(s => Spec.Players(s) == 1);
+		scenarios = scenarios.OrderBy(s => Spec.Players(s) > 1).ToList();
+		for (int part = 1; results.Count < alone; part++) {
+			var left = scenarios.Take(alone).Skip(results.Count).ToList();
 			string dir = part == 1 ? run : Path.Combine(run, $"part{part}");
 			Say(part == 1 ? $"Starting the game with {string.Join(", ", mods.Select(m => m.Name))}..." : "Starting the game again for the rest...");
 			int before = results.Count;
 			var (kind, detail) = Once(lab, dir, all, tested, left, results, part, ref version, ref loaded);
-			foreach (var e in LogErrors(Path.Combine(dir, "client.log")))
-				if (logErrors.Count < 20)
-					logErrors.Add(e);
+			Errors(Path.Combine(dir, "client.log"));
 			if (kind == null)
 				continue;
 			if (kind == "start" || kind == "lab")
@@ -312,7 +318,7 @@ static class Program
 				bool ours = !tested.Any(t => detail.Contains(t)) && detail.Contains("TModLab");
 				if (ours)
 					throw new LabException($"The lab's own mod did not load in this tModLoader:\n{detail}");
-				for (int i = results.Count; i < scenarios.Count; i++) {
+				for (int i = results.Count; i < alone; i++) {
 					results.Add(Broken(scenarios[i], "FAIL", "The mod does not load: " + detail));
 					Show(results[^1]);
 				}
@@ -338,6 +344,35 @@ static class Program
 			bad["ended_by"] = kind;
 			results.Add(bad);
 			Show(bad);
+		}
+		foreach (var s in scenarios.Skip(alone)) {
+			int number = results.Count - alone + 1;
+			string sub = $"multiplayer{number}", dir = Path.Combine(run, sub);
+			Say($"Starting a server and {Spec.Players(s)} games for \"{s["name"]}\"...");
+			JsonObject r;
+			using (var together = new Together(lab, Get("lab") ?? "main", s, dir)) {
+				try {
+					var (w, h) = Size();
+					together.Open(all, tested, Get("configs"), w, h, Has("sound"), Has("show"));
+					r = together.Run();
+				}
+				catch (Together.Stopped e) {
+					if (e.Kind is "start" or "lab")
+						throw new LabException($"{e.Message}\nReport folder: {dir}");
+					r = Broken(s, e.Kind is "load" or "crash" ? "FAIL" : "INCONCLUSIVE", "The players did not get to be together in the world. " + e.Message);
+					r["ended_by"] = e.Kind;
+				}
+			}
+			foreach (string who in Directory.GetDirectories(dir)) {
+				Errors(Path.Combine(who, "client.log"));
+				Errors(Path.Combine(who, "server.log"));
+				if (Events(who).FirstOrDefault(e => (string)e["type"] == "ready") is JsonNode ready)
+					(version, loaded) = (version ?? (string)ready["tmodloader"], loaded ?? ready["loaded"].DeepClone());
+			}
+			r["screenshots"] = new JsonArray(r["screenshots"].AsArray().Select(x => (JsonNode)$"{sub}/{x}").ToArray());
+			r["folder"] = sub;
+			results.Add(r);
+			Show(r);
 		}
 		return Publish(run, scenarios, results, tested, version, loaded, logErrors, clock);
 	}
@@ -396,10 +431,12 @@ static class Program
 		var failed = r["steps"].AsArray().Where(s => (string)s["status"] is "fail" or "error").ToArray();
 		foreach (var s in r["steps"].AsArray())
 			if ((string)s["op"] == "log" && (string)s["status"] == "ok")
-				Console.WriteLine($"  log    step {s["n"]}: {s["detail"]}");
+				Console.WriteLine($"  log    step {s["n"]}{On(s)}: {s["detail"]}");
 			else if (failed.Length > 1 && failed.Take(15).Contains(s))
-				Console.WriteLine($"  {s["status"],-6} step {s["n"]} ({s["op"]}): {Original((string)s["detail"])}");
+				Console.WriteLine($"  {s["status"],-6} step {s["n"]} ({s["op"]}){On(s)}: {Original((string)s["detail"])}");
 	}
+
+	static string On(JsonNode step) => step["on"] == null ? "" : step["on"].ToString() == "server" ? " on the server" : $" on player {step["on"]}";
 
 	/// <summary>Paths of the copy that was compiled become the paths of the person's own files.</summary>
 	static string Original(string s) {
@@ -436,7 +473,7 @@ static class Program
 		if (Has("out")) {
 			outDir = Path.GetFullPath(Get("out"));
 			Directory.CreateDirectory(outDir);
-			foreach (string f in Directory.GetFiles(run, "*", SearchOption.AllDirectories).Where(f => f.EndsWith(".png") || Path.GetFileName(f) == "client.log")) {
+			foreach (string f in Directory.GetFiles(run, "*", SearchOption.AllDirectories).Where(f => f.EndsWith(".png") || Path.GetFileName(f) is "client.log" or "server.log")) {
 				string to = Path.Combine(outDir, Path.GetRelativePath(run, f));
 				Directory.CreateDirectory(Path.GetDirectoryName(to));
 				File.Copy(f, to, true);

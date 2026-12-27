@@ -1,0 +1,1 @@
+{ "name": "wrong-multiplayer", "players": 2, "steps": [{ "op": "wait", "ticks": 5, "on": 3 }, { "op": "use_item", "on": "server" }, { "op": "spawn_npc", "npc": "BlueSlime", "on": 1 }, { "op": "save_and_reload" }] }

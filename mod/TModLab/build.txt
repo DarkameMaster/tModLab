@@ -1,7 +1,7 @@
 displayName = tModLab (test lab)
 author = tModLab contributors
-version = 0.1
-side = Client
+version = 0.2
+side = Both
 hideCode = false
 hideResources = false
 includeSource = true

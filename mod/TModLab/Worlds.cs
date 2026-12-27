@@ -29,7 +29,65 @@ static class Worlds
 		Main.menuMode = 10;
 		Main.statusText = "tModLab: preparing the test world";
 		LoadPlayer(CreatePlayer(name, p, mode));
+		yield return Make(w, name, mode);
+		yield return Play();
 
+		if ((bool?)w["hardmode"] == true)
+			Main.hardMode = true;
+		Main.raining = false;
+		Main.maxRaining = 0;
+		yield return Outfit(p);
+	}
+
+	/// <summary>Multiplayer: player 1 makes the world, the tool starts a server with it, and every player joins.</summary>
+	internal static IEnumerator Join(JObject s, int who) {
+		var w = s["world"] as JObject ?? new JObject();
+		var p = s["player"] as JObject ?? new JObject();
+		int mode = (string)w["difficulty"] switch { "expert" => 1, "master" => 2, "journey" => 3, _ => 0 };
+		Main.menuMode = 10;
+		Main.statusText = "tModLab: preparing the test world";
+		LoadPlayer(CreatePlayer("Player" + who, p, mode));
+		if (who == 1) {
+			yield return Make(w, $"tModLab-{Process.GetCurrentProcess().Id}", mode);
+			Main.raining = false;
+			Main.maxRaining = 0;
+			if ((bool?)w["hardmode"] == true)
+				Main.hardMode = true;
+			WorldFile.SaveWorld(false, true);
+			Report.WriteAtomic(Path.Combine(Report.Dir, "world.json"), new JObject { ["path"] = Main.ActiveWorldFileData.Path }.ToString());
+		}
+		string file = Path.Combine(Report.Dir, "server.json");
+		var watch = Stopwatch.StartNew();
+		JObject server;
+		while (!File.Exists(file) || (server = Report.TryRead(file)) == null) {
+			if (watch.Elapsed.TotalSeconds > 600)
+				throw new StepError("The server did not start.");
+			yield return Wait.Frame;
+		}
+		Main.menuMultiplayer = true;
+		Netplay.ListenPort = (int)server["port"];
+		Netplay.ServerPassword = "";
+		Main.autoPass = false;
+		if (!Netplay.SetRemoteIP("127.0.0.1"))
+			throw new StepError("This PC does not accept 127.0.0.1.");
+		Main.statusText = "tModLab: joining";
+		Main.menuMode = 14;
+		Netplay.StartTcpClient();
+		watch.Restart();
+		while (Main.gameMenu || Main.netMode != NetmodeID.MultiplayerClient) {
+			if (watch.Elapsed.TotalSeconds > 5 && Main.menuMode is 0 or 15 || watch.Elapsed.TotalSeconds > 180)
+				throw new StepError($"Player {who} could not join the server (menu {Main.menuMode}: {Main.statusText}).");
+			yield return Wait.Frame;
+		}
+		for (int i = 0; i < 30; i++)
+			yield return Wait.Tick;
+		var me = Main.LocalPlayer;
+		for (int i = 0; i < 300 && me.velocity.Y != 0; i++)
+			yield return Wait.Tick;
+		yield return Outfit(p);
+	}
+
+	static IEnumerator Make(JObject w, string name, int mode) {
 		bool flat = (string)w["type"] != "generated";
 		(Main.maxTilesX, Main.maxTilesY) = flat ? (4200, 1200) : (string)w["size"] switch { "large" => (8400, 2400), "medium" => (6400, 1800), _ => (4200, 1200) };
 		WorldGen.setWorldSize();
@@ -49,12 +107,9 @@ static class Worlds
 		if (!File.Exists(data.Path))
 			throw new StepError("The world generator did not leave a world. See the log.");
 		Report.Event("world_ready", new JObject { ["flat"] = flat, ["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1) });
-		yield return Play();
+	}
 
-		if ((bool?)w["hardmode"] == true)
-			Main.hardMode = true;
-		Main.raining = false;
-		Main.maxRaining = 0;
+	static IEnumerator Outfit(JObject p) {
 		foreach (JToken i in p["items"] as JArray ?? new JArray())
 			Ops.Give(i is JObject o ? o : new JObject { ["item"] = i });
 		foreach (JToken i in p["equip"] as JArray ?? new JArray())

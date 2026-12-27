@@ -37,6 +37,7 @@ static class Ops
 	}
 
 	static Player Me => Main.LocalPlayer;
+	static bool OnServer => Main.netMode == NetmodeID.Server;
 
 	// ---- checks
 
@@ -268,6 +269,8 @@ static class Ops
 		Me.Teleport(new Vector2(to.X - Me.width / 2f, to.Y + 8 - Me.height), -1);
 		Me.velocity = Vector2.Zero;
 		Me.fallStart = (int)(Me.position.Y / 16f);
+		if (Main.netMode == NetmodeID.MultiplayerClient)
+			NetMessage.SendData(MessageID.PlayerControls, number: Me.whoAmI);
 		return null;
 	}
 
@@ -364,6 +367,12 @@ static class Ops
 		}
 		if (a["as"] != null)
 			TModLab.Names.NpcAlias[(string)a["as"]] = n;
+		if (OnServer) {
+			n.GetGlobalNPC<LabNpc>().Life = (int?)a["life"] ?? 0;
+			NetMessage.SendData(MessageID.SyncNPC, number: n.whoAmI);
+			r["index"] = n.whoAmI;
+			r["npc_id"] = n.netID;
+		}
 		r["detail"] = Show(n);
 		return null;
 	}
@@ -406,15 +415,36 @@ static class Ops
 		string[] kinds = a["kinds"]?.Select(k => (string)k).ToArray() ?? new[] { "npcs", "projectiles", "items" };
 		if (kinds.Contains("npcs"))
 			foreach (NPC n in Main.npc)
-				n.active = false;
+				if (n.active) {
+					n.active = false;
+					if (OnServer)
+						NetMessage.SendData(MessageID.SyncNPC, number: n.whoAmI);
+				}
 		if (kinds.Contains("projectiles"))
 			foreach (Projectile p in Main.projectile)
-				p.active = false;
+				if (p.active) {
+					p.active = false;
+					if (OnServer)
+						NetMessage.SendData(MessageID.KillProjectile, number: p.identity, number2: p.owner);
+				}
 		if (kinds.Contains("items"))
 			foreach (Item i in Main.item)
-				i.TurnToAir();
+				if (i.active) {
+					i.TurnToAir();
+					if (OnServer)
+						NetMessage.SendData(MessageID.SyncItem, number: i.whoAmI);
+				}
 		TModLab.Names.Prune();
 		return null;
+	}
+
+	static void SendTiles(JObject a) {
+		if (!OnServer)
+			return;
+		Point p = Place.TileOf(a["at"]);
+		// With room around for furniture, which takes several tiles.
+		int x = Math.Max(0, p.X - 4), y = Math.Max(0, p.Y - 4);
+		NetMessage.SendTileSquare(-1, x, y, Math.Min(Main.maxTilesX, p.X + ((int?)a["w"] ?? 1) + 4) - x, Math.Min(Main.maxTilesY, p.Y + ((int?)a["h"] ?? 1) + 4) - y);
 	}
 
 	static IEnumerable<Point> Box(JObject a) {
@@ -439,6 +469,7 @@ static class Ops
 			else if (first == default)
 				first = p;
 		}
+		SendTiles(a);
 		if (placed < total)
 			throw new StepFail($"{a["tile"]}: {placed} of {total} placed; the first refused is at dx {first.X - (int)(Me.Center.X / 16)}, dy {first.Y - (int)((Me.Bottom.Y - 8) / 16)} ({(Main.tile[first.X, first.Y].HasTile ? "occupied by " + TModLab.Names.Tile(Main.tile[first.X, first.Y].TileType) : "the game does not allow it there: nothing to stand on, no room, or CanPlace said no; furniture on the ground goes at dy 0")}).");
 		r["detail"] = $"{placed} placed";
@@ -456,6 +487,7 @@ static class Ops
 			else
 				broken++;
 		}
+		SendTiles(a);
 		r["detail"] = $"{broken} broken, {left} resisted";
 		if (broken + left == 0)
 			throw new StepError("There was no tile there.");
@@ -471,11 +503,14 @@ static class Ops
 			if (Main.tile[p.X, p.Y].WallType != type)
 				throw new StepFail($"The wall was not placed at {p.X},{p.Y} (there is {TModLab.Names.Wall(Main.tile[p.X, p.Y].WallType)}).");
 		}
+		SendTiles(a);
 		return null;
 	}
 
 	static IEnumerator SetTime(JObject a, JObject r) {
 		(Main.dayTime, Main.time) = (string)a["time"] switch { "dawn" => (true, 0), "noon" => (true, 27000), "dusk" => (false, 0), "midnight" => (false, 16200), _ => throw new StepError("time is dawn, noon, dusk or midnight.") };
+		if (OnServer)
+			NetMessage.SendData(MessageID.WorldData);
 		return null;
 	}
 

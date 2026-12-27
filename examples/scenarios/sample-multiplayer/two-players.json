@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../spec/scenario.schema.json",
+  "scenarios": [
+    {
+      "name": "two-players-share-the-world",
+      "description": "Both see each other, the same enemy and the same block, and the damage of one reaches the other.",
+      "players": 2,
+      "player": { "life": 400, "mana": 200, "items": ["SampleMod/SampleBlaster"] },
+      "steps": [
+        { "op": "expect", "on": 1, "probe": "player[2]", "is": "exists" },
+        { "op": "expect", "on": 2, "probe": "player[1]", "is": "exists" },
+
+        { "op": "teleport", "on": 2, "to": { "dx": -20 } },
+        { "op": "save", "on": 2, "probe": "player.x", "as": "x2" },
+        { "op": "wait_until", "on": 1, "probe": "player[2].x", "is": "~=", "value": { "saved": "x2" }, "tolerance": 1, "timeout": 120 },
+
+        { "op": "place_tile", "tile": "Stone", "at": { "dx": 3, "dy": -8 } },
+        { "op": "wait_until", "on": 1, "probe": "tile[+3,-8].type", "value": "Stone", "timeout": 120 },
+
+        { "op": "spawn_npc", "npc": "BlueSlime", "at": { "dx": 6 }, "as": "slime", "still": true, "life": 500 },
+        { "op": "expect", "on": "all", "probe": "npc[slime].life", "value": 500 },
+        { "op": "use_item", "on": 1, "item": "SampleMod/SampleBlaster", "times": 2, "aim": { "npc": "slime" } },
+        { "op": "wait_until", "on": "server", "probe": "npc[slime].life", "is": "<", "value": 500, "timeout": 180 },
+        { "op": "wait", "ticks": 60 },
+        { "op": "save", "on": "server", "probe": "npc[slime].life", "as": "left" },
+        { "op": "expect", "on": "all", "probe": "npc[slime].life", "value": { "saved": "left" }, "message": "the games do not agree" },
+        { "op": "screenshot", "on": "all", "name": "slime" },
+
+        { "op": "kill_npc", "on": "server", "npc": "slime" },
+        { "op": "wait_until", "on": "all", "probe": "npc[slime]", "is": "missing", "timeout": 120 }
+      ]
+    },
+    {
+      "name": "charge-reaches-everybody",
+      "description": "A value of your ModPlayer: changed by its owner, read in the copy that the server and the other player have.",
+      "players": 2,
+      "steps": [
+        { "op": "mod_call", "on": 1, "mod": "SampleMod", "args": ["AddCharge", 7] },
+        { "op": "wait_until", "on": "server", "probe": "modplayer[SampleMod/SamplePlayer@1].Charge", "value": 7, "timeout": 120 },
+        { "op": "wait_until", "on": 2, "probe": "modplayer[SampleMod/SamplePlayer@1].Charge", "value": 7, "timeout": 120 },
+        { "op": "expect", "on": 2, "probe": "modplayer[SampleMod/SamplePlayer].Charge", "value": 0, "message": "the charge of player 1 went into player 2" }
+      ]
+    }
+  ]
+}

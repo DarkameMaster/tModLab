@@ -68,12 +68,20 @@ static class Spec
 		if (s["steps"] is JsonArray steps) {
 			if (steps.Count == 0)
 				yield return $"\"{name}\" has no steps.";
-			foreach (string p in Steps(steps, $"\"{name}\" "))
+			foreach (string p in Steps(steps, $"\"{name}\" ", Players(s)))
 				yield return p;
 		}
+		if (s["players"]?.GetValueKind() == JsonValueKind.Number && Players(s) is < 1 or > 4)
+			yield return $"\"{name}\": \"players\" goes from 1 to 4.";
 	}
 
-	public static IEnumerable<string> Steps(JsonArray steps, string where) {
+	public static int Players(JsonObject s) => s["players"] is JsonValue v && v.TryGetValue(out int n) ? n : 1;
+
+	/// <summary>Who runs a step of a multiplayer scenario: the numbers of the players, 0 for the server.</summary>
+	public static int[] On(JsonObject step, int players) => (step["on"]?.ToString() ?? ((string)Op((string)step["op"])["side"] == "server" ? "server" : "1")) switch {
+		"server" => new[] { 0 }, "all" => Enumerable.Range(1, players).ToArray(), var n => int.TryParse(n, out int i) && i >= 1 && i <= players ? new[] { i } : null };
+
+	public static IEnumerable<string> Steps(JsonArray steps, string where, int players = 1) {
 		for (int i = 0; i < steps.Count; i++) {
 			string at = $"{where}step {i + 1}";
 			if (steps[i] is not JsonObject step || step["op"] is not JsonValue v || !v.TryGetValue(out string op)) {
@@ -85,8 +93,23 @@ static class Spec
 				yield return $"{at}: there is no operation \"{op}\".{Closest(op, OpNames)}";
 				continue;
 			}
-			foreach (string p in Fields(step, spec["params"].AsObject(), $"{at} ({op})", "op", "note"))
+			foreach (string p in Fields(step, spec["params"].AsObject(), $"{at} ({op})", "op", "note", "on"))
 				yield return p;
+			if (players < 2) {
+				if (step.ContainsKey("on"))
+					yield return $"{at} ({op}): \"on\" is only for scenarios with \"players\": 2 or more.";
+				continue;
+			}
+			string side = (string)spec["side"];
+			int[] on = On(step, players);
+			if (side == "alone")
+				yield return $"{at}: {op} does not work in multiplayer scenarios.";
+			else if (on == null)
+				yield return $"{at} ({op}): \"on\" must be a player from 1 to {players}, \"all\" (every player at once) or \"server\".";
+			else if (side == "server" && on[0] != 0)
+				yield return $"{at}: {op} changes the world, and in multiplayer only the server can: leave \"on\" out or write \"server\".";
+			else if (side == "player" && on[0] == 0)
+				yield return $"{at}: {op} needs a player; the server has none. Say \"on\": 1, 2... or \"all\".";
 		}
 	}
 
@@ -184,6 +207,7 @@ static class Spec
 			o["title"] = (string)op["op"];
 			o["description"] = (string)op["doc"];
 			o["properties"]["op"] = new JsonObject { ["const"] = (string)op["op"] };
+			o["properties"]["on"] = new JsonObject { ["description"] = "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".", ["type"] = new JsonArray("integer", "string") };
 			o["properties"]["note"] = new JsonObject { ["type"] = "string", ["description"] = "Free comment." };
 			o["required"].AsArray().Insert(0, "op");
 			steps.Add(o);
@@ -210,7 +234,7 @@ static class Spec
 				t.AppendLine($"- `{k}` ({f["type"]}, {Default(f)}): {f["doc"]}{(f["enum"] is JsonArray e ? " One of: " + string.Join(", ", e.Select(x => $"`{x}`")) + "." : "")}");
 		}
 		void One(JsonNode op) {
-			t.AppendLine($"### {op["op"]}").AppendLine().AppendLine((string)op["doc"]).AppendLine();
+			t.AppendLine($"### {op["op"]}").AppendLine().AppendLine((string)op["doc"] + (string)op["side"] switch { "server" => " In multiplayer: on the server.", "alone" => " Not for multiplayer.", "player" => " In multiplayer: on a player.", _ => " In multiplayer: on a player or on the server." }).AppendLine();
 			Table(op["params"].AsObject());
 			t.AppendLine().AppendLine("```json").AppendLine(op["example"].ToJsonString()).AppendLine("```").AppendLine();
 		}
@@ -226,6 +250,7 @@ static class Spec
 				foreach (var (k2, f2) in inner)
 					t.AppendLine($"  - `{k2}` ({f2["type"]}, {Default(f2)}): {f2["doc"]}{(f2["enum"] is JsonArray e2 ? " One of: " + string.Join(", ", e2.Select(x => $"`{x}`")) + "." : "")}");
 		}
+		t.AppendLine().AppendLine("**Multiplayer.** With `players` of 2 or more, every step takes `on`: a player number (default 1), `all` (every player at once) or `server` (default for the operations that change the world). Aliases given on the server and saved values are known in every game.");
 		t.AppendLine().AppendLine("**Positions.** " + Data["position"]["doc"]).AppendLine().AppendLine("**Names.** " + Data["names"]["doc"]).AppendLine();
 		t.AppendLine("## Probes").AppendLine().AppendLine("Used by expect, wait_until, expect_always, save, log and set.").AppendLine().AppendLine("| Probe | Reads | Example |").AppendLine("|---|---|---|");
 		foreach (var p in Data["probes"].AsArray())

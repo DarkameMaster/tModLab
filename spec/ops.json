@@ -115,6 +115,11 @@
     }
    }
   },
+  "players": {
+   "type": "int",
+   "doc": "1 to 4. With 2 or more it is a multiplayer scenario: a dedicated server on this PC, one game per player, and every step says who runs it with \"on\".",
+   "default": 1
+  },
   "seed": {
    "type": "int",
    "doc": "Seed of Main.rand when the steps start.",
@@ -122,7 +127,7 @@
   },
   "speed": {
    "type": "string",
-   "doc": "max runs as fast as the PC allows; use normal if the mod depends on the real clock.",
+   "doc": "max runs as fast as the PC allows; use normal if the mod depends on the real clock. Multiplayer scenarios always run at normal speed.",
    "default": "normal",
    "enum": [
     "normal",
@@ -200,7 +205,8 @@
     "probe": "npc[slime].life",
     "is": "<",
     "value": 25
-   }
+   },
+   "side": "any"
   },
   {
    "op": "wait_until",
@@ -252,7 +258,8 @@
     "probe": "npc[slime]",
     "is": "missing",
     "timeout": 300
-   }
+   },
+   "side": "any"
   },
   {
    "op": "expect_always",
@@ -305,7 +312,8 @@
     "is": ">",
     "value": 0,
     "ticks": 120
-   }
+   },
+   "side": "any"
   },
   {
    "op": "expect_chat",
@@ -326,7 +334,8 @@
    "example": {
     "op": "expect_chat",
     "text": "boss has awoken"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "save",
@@ -348,7 +357,8 @@
     "op": "save",
     "probe": "npc[slime].life",
     "as": "before"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "log",
@@ -367,7 +377,8 @@
    "example": {
     "op": "log",
     "probe": "player.statDefense"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "screenshot",
@@ -388,7 +399,8 @@
    "example": {
     "op": "screenshot",
     "name": "after-hit"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "wait",
@@ -404,7 +416,8 @@
    "example": {
     "op": "wait",
     "ticks": 60
-   }
+   },
+   "side": "any"
   },
   {
    "op": "control",
@@ -438,7 +451,8 @@
      "Jump"
     ],
     "ticks": 45
-   }
+   },
+   "side": "player"
   },
   {
    "op": "use_item",
@@ -481,7 +495,8 @@
     "aim": {
      "npc": "slime"
     }
-   }
+   },
+   "side": "player"
   },
   {
    "op": "command",
@@ -497,7 +512,8 @@
    "example": {
     "op": "command",
     "text": "/sample hello"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "give",
@@ -529,7 +545,8 @@
     "item": "WoodenArrow",
     "stack": 999,
     "slot": 54
-   }
+   },
+   "side": "player"
   },
   {
    "op": "equip",
@@ -561,7 +578,8 @@
    "example": {
     "op": "equip",
     "item": "SampleMod/SampleCharm"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "clear_inventory",
@@ -570,7 +588,8 @@
    "params": {},
    "example": {
     "op": "clear_inventory"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "teleport",
@@ -588,7 +607,8 @@
     "to": {
      "dx": 20
     }
-   }
+   },
+   "side": "player"
   },
   {
    "op": "set_player",
@@ -621,7 +641,8 @@
     "max_life": 400,
     "life": 400,
     "god": true
-   }
+   },
+   "side": "player"
   },
   {
    "op": "hurt_player",
@@ -637,7 +658,8 @@
    "example": {
     "op": "hurt_player",
     "damage": 50
-   }
+   },
+   "side": "player"
   },
   {
    "op": "add_buff",
@@ -664,7 +686,8 @@
     "buff": "OnFire",
     "ticks": 300,
     "npc": "slime"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "clear_buffs",
@@ -673,7 +696,8 @@
    "params": {},
    "example": {
     "op": "clear_buffs"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "craft",
@@ -699,7 +723,8 @@
    "example": {
     "op": "craft",
     "item": "SampleMod/SampleBlaster"
-   }
+   },
+   "side": "player"
   },
   {
    "op": "spawn_npc",
@@ -736,7 +761,8 @@
      "dx": 12
     },
     "as": "slime"
-   }
+   },
+   "side": "server"
   },
   {
    "op": "hit_npc",
@@ -763,7 +789,8 @@
     "op": "hit_npc",
     "npc": "slime",
     "damage": 10
-   }
+   },
+   "side": "any"
   },
   {
    "op": "kill_npc",
@@ -784,7 +811,8 @@
    "example": {
     "op": "kill_npc",
     "npc": "slime"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "spawn_projectile",
@@ -831,7 +859,8 @@
      0
     ],
     "as": "bolt"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "drop_item",
@@ -857,7 +886,8 @@
     "op": "drop_item",
     "item": "Gel",
     "stack": 5
-   }
+   },
+   "side": "server"
   },
   {
    "op": "clear_entities",
@@ -874,7 +904,8 @@
     "kinds": [
      "projectiles"
     ]
-   }
+   },
+   "side": "server"
   },
   {
    "op": "place_tile",
@@ -913,7 +944,8 @@
     "at": {
      "dx": 3
     }
-   }
+   },
+   "side": "server"
   },
   {
    "op": "kill_tile",
@@ -946,7 +978,8 @@
     "at": {
      "dx": 3
     }
-   }
+   },
+   "side": "server"
   },
   {
    "op": "place_wall",
@@ -982,7 +1015,8 @@
     },
     "w": 5,
     "h": 5
-   }
+   },
+   "side": "server"
   },
   {
    "op": "set_time",
@@ -1004,7 +1038,8 @@
    "example": {
     "op": "set_time",
     "time": "midnight"
-   }
+   },
+   "side": "server"
   },
   {
    "op": "save_and_reload",
@@ -1013,7 +1048,8 @@
    "params": {},
    "example": {
     "op": "save_and_reload"
-   }
+   },
+   "side": "alone"
   },
   {
    "op": "set",
@@ -1035,7 +1071,8 @@
     "op": "set",
     "probe": "world.hardMode",
     "value": true
-   }
+   },
+   "side": "any"
   },
   {
    "op": "mod_call",
@@ -1064,7 +1101,8 @@
      "GetCharge"
     ],
     "as": "charge"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "call",
@@ -1093,7 +1131,8 @@
      21
     ],
     "as": "r"
-   }
+   },
+   "side": "any"
   },
   {
    "op": "smoke",
@@ -1128,13 +1167,14 @@
     "kinds": [
      "items"
     ]
-   }
+   },
+   "side": "alone"
   }
  ],
  "probes": [
   {
-   "probe": "player.<member>",
-   "doc": "The local player. Any field or property of Terraria.Player, plus life, max_life, mana, max_mana, x, y (tiles), dead, held.",
+   "probe": "player.<member> / player[n].<member>",
+   "doc": "The local player; on the server, player 1. player[2] is what this game knows of player 2 of a multiplayer scenario. Any field or property of Terraria.Player, plus life, max_life, mana, max_mana, x, y (tiles), dead, held.",
    "example": "player.life"
   },
   {
@@ -1174,7 +1214,7 @@
   },
   {
    "probe": "modplayer[Mod/Name].<member>",
-   "doc": "Member of your ModPlayer.",
+   "doc": "Member of your ModPlayer. modplayer[Mod/Name@2] is the copy that this game has of player 2: the way to see whether your data is synchronized.",
    "example": "modplayer[SampleMod/SamplePlayer].charge"
   },
   {

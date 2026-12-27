@@ -16,6 +16,38 @@ public class BuggyPlayer : ModPlayer
 	public override void LoadData(TagCompound tag) => Charge = tag.GetInt("Charge");
 }
 
+/// <summary>Bug: every game counts on its own and nobody tells the others. It cannot be seen with one player.</summary>
+public class SecretiveRing : ModItem
+{
+	public override string Texture => $"Terraria/Images/Item_{ItemID.BandofRegeneration}";
+	public override void SetDefaults() {
+		Item.width = Item.height = 32;
+		Item.useTime = Item.useAnimation = 20;
+		Item.useStyle = ItemUseStyleID.HoldUp;
+	}
+	public override bool? UseItem(Player player) {
+		if (player.whoAmI == Main.myPlayer)
+			player.GetModPlayer<BuggyPlayer>().Charge++;
+		return true;
+	}
+}
+
+/// <summary>Bug: it asks for the local player, and the server has none.</summary>
+public class LonelySlime : ModNPC
+{
+	public override string Texture => $"Terraria/Images/NPC_{NPCID.BlueSlime}";
+	public override void SetStaticDefaults() => Main.npcFrameCount[Type] = 2;
+	public override void SetDefaults() {
+		NPC.width = NPC.height = 24;
+		NPC.lifeMax = 100;
+		NPC.aiStyle = -1;
+	}
+	public override void AI() {
+		if (Main.netMode == NetmodeID.Server)
+			throw new InvalidOperationException("there is no local player here");
+	}
+}
+
 /// <summary>Bug: the class was never given a damage number, so it does nothing.</summary>
 public class HarmlessSword : ModItem
 {

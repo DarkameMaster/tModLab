@@ -129,6 +129,11 @@
           "required": [],
           "description": "Character to create."
         },
+        "players": {
+          "type": "integer",
+          "description": "1 to 4. With 2 or more it is a multiplayer scenario: a dedicated server on this PC, one game per player, and every step says who runs it with \"on\".",
+          "default": 1
+        },
         "seed": {
           "type": "integer",
           "description": "Seed of Main.rand when the steps start.",
@@ -136,7 +141,7 @@
         },
         "speed": {
           "type": "string",
-          "description": "max runs as fast as the PC allows; use normal if the mod depends on the real clock.",
+          "description": "max runs as fast as the PC allows; use normal if the mod depends on the real clock. Multiplayer scenarios always run at normal speed.",
           "enum": [
             "normal",
             "max"
@@ -220,6 +225,13 @@
             "op": {
               "const": "expect"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -275,6 +287,13 @@
             },
             "op": {
               "const": "wait_until"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -332,6 +351,13 @@
             "op": {
               "const": "expect_always"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -360,6 +386,13 @@
             "op": {
               "const": "expect_chat"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -386,6 +419,13 @@
             },
             "op": {
               "const": "save"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -415,6 +455,13 @@
             "op": {
               "const": "log"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -442,6 +489,13 @@
             "op": {
               "const": "screenshot"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -464,6 +518,13 @@
             },
             "op": {
               "const": "wait"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -504,6 +565,13 @@
             },
             "op": {
               "const": "control"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -555,6 +623,13 @@
             "op": {
               "const": "use_item"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -576,6 +651,13 @@
             },
             "op": {
               "const": "command"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -616,6 +698,13 @@
             },
             "op": {
               "const": "give"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -659,6 +748,13 @@
             "op": {
               "const": "equip"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -677,6 +773,13 @@
           "properties": {
             "op": {
               "const": "clear_inventory"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -699,6 +802,13 @@
             },
             "op": {
               "const": "teleport"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -739,6 +849,13 @@
             "op": {
               "const": "set_player"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -760,6 +877,13 @@
             },
             "op": {
               "const": "hurt_player"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -796,6 +920,13 @@
             "op": {
               "const": "add_buff"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -814,6 +945,13 @@
           "properties": {
             "op": {
               "const": "clear_buffs"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -849,6 +987,13 @@
             },
             "op": {
               "const": "craft"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -893,6 +1038,13 @@
             "op": {
               "const": "spawn_npc"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -925,6 +1077,13 @@
             "op": {
               "const": "hit_npc"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -953,6 +1112,13 @@
             },
             "op": {
               "const": "kill_npc"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1011,6 +1177,13 @@
             "op": {
               "const": "spawn_projectile"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1046,6 +1219,13 @@
             "op": {
               "const": "drop_item"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1071,6 +1251,13 @@
             },
             "op": {
               "const": "clear_entities"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1116,6 +1303,13 @@
             "op": {
               "const": "place_tile"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1154,6 +1348,13 @@
             },
             "op": {
               "const": "kill_tile"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1195,6 +1396,13 @@
             "op": {
               "const": "place_wall"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1225,6 +1433,13 @@
             "op": {
               "const": "set_time"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1243,6 +1458,13 @@
           "properties": {
             "op": {
               "const": "save_and_reload"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1268,6 +1490,13 @@
             },
             "op": {
               "const": "set"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1302,6 +1531,13 @@
             "op": {
               "const": "mod_call"
             },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
             "note": {
               "type": "string",
               "description": "Free comment."
@@ -1333,6 +1569,13 @@
             },
             "op": {
               "const": "call"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",
@@ -1377,6 +1620,13 @@
             },
             "op": {
               "const": "smoke"
+            },
+            "on": {
+              "description": "Multiplayer scenarios: who runs the step. A player number, \"all\" (every player at once) or \"server\".",
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             "note": {
               "type": "string",

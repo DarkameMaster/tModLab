@@ -17,6 +17,7 @@ FAIL  smoke (1.2 s): 1 of 57 pieces of content have problems:
 - **Leaves your game alone**: its own save folder, muted, and with no window: the game runs on a hidden Windows desktop, so nothing flashes and nothing takes the focus or your mouse. Add `--show` to watch it. Your mods, characters, worlds and settings are not touched.
 - **`smoke`**: tries every item, NPC, tile, wall and buff of any mod, with nothing to write. If one freezes or crashes the game, it names it and goes on with the rest.
 - **Scenarios in JSON**: 35 operations (use an item, spawn, craft, press a mod's keybind, save and reload...) and probes that read any field of the game or of your mod.
+- **Multiplayer**: `"players": 2` runs the scenario with a real dedicated server and one hidden game per player, all on your PC. Each step says who runs it, and any game can be asked what it knows of the others: state that your mod forgets to synchronize shows up at once.
 - **Sees the exceptions that Terraria hides**, with file and line, and tells apart those your mod handles.
 - **Honest verdicts**: PASS, FAIL or INCONCLUSIVE. A test that checked nothing is never a PASS.
 - **Live mode**: the game stays open and frozen while you, or an AI, send it steps one at a time.
@@ -35,6 +36,7 @@ git clone https://github.com/DarkameMaster/tModLab
 cd tModLab
 tmodlab doctor
 tmodlab run examples/scenarios/sample --mod examples/SampleMod
+tmodlab run examples/scenarios/sample-multiplayer --mod examples/SampleMod
 tmodlab smoke --mod "C:\path\to\YourMod"
 tmodlab new my-test.json
 ```
@@ -62,7 +64,7 @@ Compiling and starting the game with a small mod takes about 10 s. A step in liv
 ## Limits
 
 - Only tested on Windows with the Steam version. The Linux, macOS and GOG paths have not been run.
-- Single player only.
+- Multiplayer scenarios (2 to 4 players) run on one PC: they do not test lag or packet loss.
 - It does not judge graphics, sound or balance. It takes screenshots; someone has to look at them.
 - `smoke` finds exceptions, freezes and crashes, not wrong behaviour. A sword that does no damage passes `smoke`; you need a scenario for that.
 - `smoke` spawns the parts of a boss without the boss, so a few of its findings cannot happen in normal play.
@@ -70,6 +72,6 @@ Compiling and starting the game with a small mod takes about 10 s. A step in liv
 
 ## How it works
 
-`cli/` is the command line tool. It builds with tModLoader's own `-build`, writes a request to a folder and starts the game with another save directory. `mod/TModLab` is a small client-side mod that carries out the request from inside and writes the results. `spec/ops.json` is the only definition of the format: validation, help, JSON schema and reference come from it.
+`cli/` is the command line tool. It builds with tModLoader's own `-build`, writes a request to a folder and starts the game with another save directory. `mod/TModLab` is a small mod that carries out the request from inside and writes the results. In a multiplayer scenario it is also in the server, and the tool hands out the steps one by one. `spec/ops.json` is the only definition of the format: validation, help, JSON schema and reference come from it.
 
 Not affiliated with Re-Logic or the tModLoader team. MIT licence.

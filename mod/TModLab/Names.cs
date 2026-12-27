@@ -77,6 +77,32 @@ static class Names
 	}
 
 	/// <summary>A slot of a dead entity is reused by the game, so an alias ends with its entity.</summary>
+	/// <summary>Multiplayer: names given with "as" on the server, by NPC index, which is the same on every side.</summary>
+	static readonly Dictionary<string, (int index, int type, int step)> shared = new();
+
+	internal static void Share(JObject names) {
+		foreach (var (name, v) in names) {
+			var now = ((int)v["index"], (int)v["type"], (int)v["step"]);
+			if (shared.TryGetValue(name, out var old) && old == now)
+				continue;
+			shared[name] = now;
+			NpcAlias.Remove(name);
+		}
+	}
+
+	/// <summary>True when every named NPC has arrived here. After a moment, one that has not is taken as gone.</summary>
+	internal static bool Arrived(bool giveUp) {
+		foreach (var (name, v) in shared)
+			if (!NpcAlias.ContainsKey(name))
+				if (Main.npc[v.index] is { active: true } n && n.netID == v.type)
+					NpcAlias[name] = n;
+				else if (giveUp)
+					NpcAlias[name] = null;
+				else
+					return false;
+		return true;
+	}
+
 	internal static void Prune() {
 		foreach (var a in NpcAlias.Where(a => a.Value is { active: false }).ToArray())
 			NpcAlias[a.Key] = null;

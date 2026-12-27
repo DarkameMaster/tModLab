@@ -1,11 +1,13 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.GameContent.UI.Chat;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 
 namespace TModLab;
 
@@ -13,7 +15,7 @@ namespace TModLab;
 public class LabMod : Mod
 {
 	internal static readonly string RunDir = Environment.GetEnvironmentVariable("TMODLAB_RUN");
-	internal static bool On => !Main.dedServ && !string.IsNullOrEmpty(RunDir);
+	internal static bool On => !string.IsNullOrEmpty(RunDir);
 	static readonly MethodInfo setActive = typeof(Game).GetProperty("IsActive").GetSetMethod(true);
 	static readonly object[] yes = { true };
 
@@ -22,6 +24,15 @@ public class LabMod : Mod
 			return;
 		Report.Open(RunDir);
 		Faults.Start();
+		if (Main.dedServ) {
+			Runner.ServerStart();
+			On_Netplay.StartBroadCasting += _ => { }; // the game announces every server to the local network
+			On_Main.DoUpdateInWorld += (orig, self, watch) => {
+				orig(self, watch);
+				Runner.ServerTick();
+			};
+			return;
+		}
 		// The game believes it has the focus, so it runs at full speed behind other windows. Real input is cut in LabInput.
 		On_Main.DoUpdate += (On_Main.orig_DoUpdate orig, Main self, ref GameTime time) => {
 			setActive.Invoke(self, yes);
@@ -82,7 +93,25 @@ public class LabNpc : GlobalNPC
 	internal static bool NaturalSpawns = true;
 	public override bool InstancePerEntity => true;
 	internal bool Still;
+	internal int Life;
 	Vector2 anchor;
+
+	// Multiplayer scenarios: the clients must know what spawn_npc changed on the server.
+	public override void SendExtraAI(NPC npc, BitWriter bits, BinaryWriter writer) {
+		bits.WriteBit(Still);
+		bool alive = npc.active && Life > 0;
+		bits.WriteBit(alive);
+		if (alive) {
+			writer.Write(npc.life);
+			writer.Write(Life);
+		}
+	}
+
+	public override void ReceiveExtraAI(NPC npc, BitReader bits, BinaryReader reader) {
+		Still = bits.ReadBit();
+		if (bits.ReadBit())
+			(npc.life, npc.lifeMax) = (reader.ReadInt32(), Life = reader.ReadInt32());
+	}
 
 	public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns) {
 		if (!LabMod.On || NaturalSpawns)

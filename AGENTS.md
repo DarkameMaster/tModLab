@@ -51,6 +51,31 @@ Fewer game starts are cheaper: put many scenarios in one `run`. A file holds one
 
 `ops` prints every operation and probe with an example; `ops <name>` prints one. `schema` prints the JSON schema. `validate <file>` checks a scenario without opening the game.
 
+## Multiplayer
+
+Add `"players": 2` (up to 4) and the scenario runs with a real dedicated server and one game per player, all on this PC, hidden, and reachable only from it. Steps run in order, one at a time, and `on` says who runs each:
+
+```json
+{
+  "name": "charge-reaches-everybody",
+  "players": 2,
+  "player": { "items": ["MyMod/ChargeStaff"] },
+  "steps": [
+    { "op": "use_item", "on": 1, "item": "MyMod/ChargeStaff" },
+    { "op": "wait_until", "on": "server", "probe": "modplayer[MyMod/MyPlayer@1].charge", "value": 1, "timeout": 120 },
+    { "op": "wait_until", "on": 2, "probe": "modplayer[MyMod/MyPlayer@1].charge", "value": 1, "timeout": 120 },
+    { "op": "screenshot", "on": "all", "name": "both" }
+  ]
+}
+```
+
+- `on`: a player number (default 1), `"all"` (every player at the same time) or `"server"`. Operations that change the world (`spawn_npc`, `place_tile`, `set_time`...) run on the server without saying so; those that need a character cannot. Positions on the server are relative to player 1.
+- `player[2].x` and `modplayer[MyMod/MyPlayer@2].charge` are the copies that the game running the step has of player 2. Reading the same thing `on` 1, 2 and the server is how you find state that is not synchronized.
+- Aliases (`"as"`) given on the server and saved values are known in every game.
+- News takes a few ticks to travel: after an action of somebody else use `wait_until`, not `expect`.
+- An exception or a crash in any of the games is a FAIL, and the report says where (`on`). Each game leaves its own log and screenshots in `multiplayerN/player1`, `player2` and `server`.
+- Every multiplayer scenario opens its own games, so it costs more than one of a single player. `save_and_reload`, `smoke`, `--fast` and live mode are for one player.
+
 ## Reading the mod's own state
 
 Probes reach fields and properties, private ones too:
@@ -69,7 +94,7 @@ The text output has the verdict, the first reason, every other failure and what 
 ```
 verdict, exit_code, seconds, folder, log_errors
 scenarios[]: name, verdict, reason, ticks, chat[], screenshots[]
-  steps[]: n, op, status (ok | fail | error), detail, actual, tick
+  steps[]: n, op, on (multiplayer), status (ok | fail | error), detail, actual, tick
   exceptions[]: type, message, where, handled_by_mod, count, step, stack
 ```
 
@@ -82,7 +107,7 @@ In `smoke`, NPCs that are parts of a boss are spawned alone, without the boss. A
 ## Limits you must tell the user about
 
 - Tested on Windows with the Steam version. Linux and macOS code paths exist and nobody has run them.
-- Single player only. Nothing here proves that netcode works.
+- Multiplayer scenarios run on one PC, where messages arrive at once and in order. They find state that is not synchronized and code that breaks on the server; they do not prove how the mod behaves with lag or packet loss.
 - It does not judge looks, sound or fun. Look at the screenshots yourself (`screenshots` in the report), and say what you could not check.
 - A PASS covers only what the scenario checks.
 - On Windows the game runs muted on a hidden desktop: no window, no taskbar button, no focus change. Use `--show` only if the user wants to watch. Screenshots work either way. While it runs, Steam shows the user as playing tModLoader.

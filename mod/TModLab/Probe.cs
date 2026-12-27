@@ -62,7 +62,7 @@ static class Probe
 		if (obj is Missing)
 			return obj;
 		if (path == null)
-			return root is "npc" or "projectile" ? obj : throw new StepError($"\"{probe}\" needs a member: {probe}.something");
+			return root is "npc" or "projectile" || root == "player" && arg != null ? obj : throw new StepError($"\"{probe}\" needs a member: {probe}.something");
 		return Walk(obj, type, Parts(path), 0, probe);
 	}
 
@@ -87,7 +87,7 @@ static class Probe
 		if (root is not ("player" or "world") && string.IsNullOrEmpty(arg))
 			throw new StepError($"\"{probe}\" needs a name in brackets: {root}[...].");
 		switch (root) {
-			case "player": return (Main.LocalPlayer, typeof(Player));
+			case "player": return (Someone(arg), typeof(Player));
 			case "world": return (null, typeof(Main));
 			case "npc":
 				NPC n = Names.FindNpc(arg);
@@ -95,7 +95,9 @@ static class Probe
 			case "projectile":
 				Projectile p = Names.FindProjectiles(arg).FirstOrDefault();
 				return p == null ? (Missing.Value, null) : (p, typeof(Projectile));
-			case "modplayer": return Own(ModPlayers(), arg, "ModPlayer");
+			case "modplayer":
+				int at = arg.IndexOf('@');
+				return at < 0 ? Own(ModPlayers(Main.LocalPlayer), arg, "ModPlayer") : Someone(arg[(at + 1)..]) is Player other ? Own(ModPlayers(other), arg[..at], "ModPlayer") : (Missing.Value, null);
 			case "modsystem": return Own(ModContent.GetContent<ModSystem>().ToArray(), arg, "ModSystem");
 			case "modconfig":
 				var configs = ModLoader.Mods.SelectMany(m => ConfigsOf(m)).ToArray();
@@ -106,9 +108,18 @@ static class Probe
 		}
 	}
 
-	static List<ModType> ModPlayers() {
+	/// <summary>player[2] is what THIS game knows of player 2 of a multiplayer scenario.</summary>
+	static object Someone(string number) {
+		if (string.IsNullOrEmpty(number))
+			return Main.LocalPlayer;
+		if (Main.netMode == Terraria.ID.NetmodeID.SinglePlayer || !int.TryParse(number, out _))
+			throw new StepError($"player[{number}]: the number of a player of a multiplayer scenario goes there, from 1.");
+		return (object)Main.player.FirstOrDefault(p => p is { active: true } && p.name == "Player" + number) ?? Missing.Value;
+	}
+
+	static List<ModType> ModPlayers(Player player) {
 		var all = new List<ModType>();
-		foreach (ModPlayer p in Main.LocalPlayer.ModPlayers)
+		foreach (ModPlayer p in player.ModPlayers)
 			all.Add(p);
 		return all;
 	}

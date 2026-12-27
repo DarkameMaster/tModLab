@@ -81,6 +81,48 @@ static class Runner
 
 	static bool started, over;
 
+	// ---- the dedicated server of a multiplayer scenario
+
+	internal static void ServerStart() {
+		Request = JObject.Parse(File.ReadAllText(Path.Combine(Report.Dir, "request.json")));
+		int pid = (int)Request["parent_pid"];
+		// With nobody inside the server does not update, so this cannot wait for a tick.
+		new Thread(() => {
+			try {
+				Process.GetProcessById(pid).WaitForExit();
+			}
+			catch (ArgumentException) { }
+			Environment.Exit(9);
+		}) { IsBackground = true, Name = "tModLab parent" }.Start();
+	}
+
+	/// <summary>Operations see the first player as "the player": positions are relative to it.</summary>
+	internal static void ServerTick() {
+		// By name: the first to connect is not always player 1.
+		int first = Array.FindIndex(Main.player, p => p is { active: true, name: "Player1" });
+		if (first < 0)
+			return;
+		Interlocked.Increment(ref Report.Updates);
+		Interlocked.Increment(ref Report.Ticks);
+		Names.Prune();
+		int mine = Main.myPlayer;
+		Main.myPlayer = first;
+		try {
+			main ??= new Routine(OnServer());
+			Pump();
+		}
+		finally {
+			Main.myPlayer = mine;
+		}
+	}
+
+	static IEnumerator OnServer() {
+		Mods = Request["mods"].Select(m => (string)m).ToArray();
+		Faults.Watch(Mods);
+		Report.Phase = "ready";
+		yield return Session();
+	}
+
 	static void Pump() {
 		if (over)
 			return;
@@ -96,6 +138,8 @@ static class Runner
 			Report.WriteAtomic(Path.Combine(Report.Dir, "done.json"), new JObject { ["ok"] = false, ["error"] = e.ToString() }.ToString());
 		}
 		Report.Phase = "closing";
+		if (Main.dedServ)
+			Environment.Exit(0);
 		Main.instance.Exit();
 	}
 
@@ -285,25 +329,39 @@ static class Runner
 		string inbox = Path.Combine(Report.Dir, "inbox"), outbox = Path.Combine(Report.Dir, "outbox");
 		bool freeze = (bool?)Request["freeze"] ?? true;
 		Report.Scenario = "live";
+		bool together = Request["player"] != null;
+		if (together || Main.dedServ)
+			Report.Scenario = (string)s["name"];
 		Fresh(s);
 		Report.Phase = "world";
-		yield return Worlds.Enter(s, 0);
+		if (together)
+			yield return Worlds.Join(s, (int)Request["player"]);
+		else if (!Main.dedServ)
+			yield return Worlds.Enter(s, 0);
 		Main.rand = new UnifiedRandom((int?)s["seed"] ?? 1);
 		while (true) {
 			Report.Phase = "waiting";
 			Idle = freeze;
 			string next = Directory.GetFiles(inbox, "*.json").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault();
-			if (next == null) {
+			var order = next == null ? null : Report.TryRead(next);
+			if (order == null) {
 				yield return Wait.Frame;
 				continue;
 			}
 			Idle = false;
 			Report.Phase = "steps";
-			var order = JObject.Parse(File.ReadAllText(next));
 			File.Delete(next);
 			if ((bool?)order["quit"] == true)
 				yield break;
-			Faults.Clear();
+			if (!together && !Main.dedServ)
+				Faults.Clear(); // in a multiplayer scenario everything thrown since the start counts
+			foreach (var x in order["saved"] as JObject ?? new JObject())
+				Probe.Saved[x.Key] = ((JValue)x.Value).Value;
+			if (together) {
+				Names.Share(order["aliases"] as JObject ?? new JObject());
+				for (int i = 0; !Names.Arrived(i >= 120); i++)
+					yield return Wait.Tick;
+			}
 			Shots.Taken.Clear();
 			int chat;
 			lock (Report.ChatLines)
@@ -316,6 +374,8 @@ static class Runner
 			lock (Report.ChatLines)
 				result["chat"] = new JArray(Report.ChatLines.Skip(chat));
 			result["screenshots"] = new JArray(Shots.Taken);
+			// What crosses to the other games of a multiplayer scenario.
+			result["saved"] = new JObject(Probe.Saved.Select(x => (x.Key, v: Report.Json(x.Value))).Where(x => x.v is JValue).Select(x => new JProperty(x.Key, x.v)));
 			Report.WriteAtomic(Path.Combine(outbox, Path.GetFileName(next)), result.ToString());
 		}
 	}

@@ -59,6 +59,16 @@ static class Report
 		File.Move(tmp, file, true);
 	}
 
+	/// <summary>Null while the other side is still putting the file in its place: try again later.</summary>
+	internal static JObject TryRead(string file) {
+		try {
+			return JObject.Parse(File.ReadAllText(file));
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+			return null;
+		}
+	}
+
 	internal static void Event(string type, JObject data = null) {
 		var o = new JObject { ["t"] = DateTime.Now.ToString("HH:mm:ss.fff"), ["type"] = type, ["scenario"] = Scenario, ["tick"] = Ticks };
 		if (data != null)

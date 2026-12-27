@@ -206,7 +206,26 @@ sealed class Lab : IDisposable
 
 	public string Log => Path.Combine(Work, "tModLoader-Logs", "client.log");
 
-	public Game Start(string run, IReadOnlyList<ModFile> mods, string configs, int width, int height, bool sound, bool show, bool stays = false) {
+	/// <summary>A dedicated server without a window that only this PC can reach.</summary>
+	public Game Serve(string run, IReadOnlyList<ModFile> mods, string configs, string world, int port) {
+		Clean(mods, configs);
+		string copy = Path.Combine(Save, "Worlds", "lab.wld");
+		File.Copy(world, copy);
+		if (File.Exists(Path.ChangeExtension(world, ".twld")))
+			File.Copy(Path.ChangeExtension(world, ".twld"), Path.ChangeExtension(copy, ".twld"));
+		var start = Host("-server", "-ip", "127.0.0.1", "-port", port.ToString(), "-noupnp", "-players", "8", "-world", copy, "-tmlsavedirectory", Save);
+		start.Environment["TMODLAB_RUN"] = run;
+		// The standard input stays open and silent: with none, the console of the server spins.
+		start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
+		var p = Process.Start(start);
+		p.OutputDataReceived += (_, e) => Files.Append(Path.Combine(run, "stdout.log"), e.Data);
+		p.ErrorDataReceived += (_, e) => { if (e.Data?.Contains("Steam ID") == false) Files.Append(Path.Combine(run, "stderr.log"), e.Data); };
+		p.BeginOutputReadLine();
+		p.BeginErrorReadLine();
+		return new Game(p, run, this, true);
+	}
+
+	void Clean(IReadOnlyList<ModFile> mods, string configs) {
 		if (!Install.SteamRunning)
 			throw new LabException("Steam is not running. tModLoader needs it to check that Terraria is yours. Open Steam and try again.");
 		// Everything here was made by previous runs of this lab.
@@ -222,6 +241,12 @@ sealed class Lab : IDisposable
 		if (configs != null)
 			foreach (string f in Directory.GetFiles(configs, "*.json"))
 				File.Copy(f, Path.Combine(Save, "ModConfigs", Path.GetFileName(f)));
+		if (Directory.Exists(Path.GetDirectoryName(Log)))
+			Directory.Delete(Path.GetDirectoryName(Log), true);
+	}
+
+	public Game Start(string run, IReadOnlyList<ModFile> mods, string configs, int width, int height, bool sound, bool show, bool stays = false) {
+		Clean(mods, configs);
 		double volume = sound ? 1.0 : 0.0;
 		File.WriteAllText(Path.Combine(Save, "config.json"), new JsonObject {
 			// Without these two the game believes it is its first start ever and takes other paths.
@@ -234,8 +259,6 @@ sealed class Lab : IDisposable
 			// The lights of the person's keyboard and mouse are not ours.
 			["UseRazerRGB"] = false, ["UseCorsairRGB"] = false, ["UseLogitechRGB"] = false, ["UseSteelSeriesRGB"] = false
 		}.ToJsonString());
-		if (Directory.Exists(Path.GetDirectoryName(Log)))
-			Directory.Delete(Path.GetDirectoryName(Log), true);
 		var start = Host("-tmlsavedirectory", Save, "-steam");
 		start.Environment["TMODLAB_RUN"] = run;
 		start.Environment["SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN"] = "1"; // the window appears without taking the focus
@@ -274,13 +297,14 @@ sealed class Game : IDisposable
 	readonly Process process;
 	readonly string run;
 	readonly Lab lab;
+	readonly string log;
 	readonly Stopwatch sinceUpdate = Stopwatch.StartNew(), sinceStart = Stopwatch.StartNew();
 	long updates = -1;
 	string phase;
 	bool behind;
 	public int Pid => process.Id;
 
-	public Game(Process p, string run, Lab lab) => (process, this.run, this.lab) = (p, run, lab);
+	public Game(Process p, string run, Lab lab, bool server = false) => (process, this.run, this.lab, log) = (p, run, lab, server ? Path.Combine(lab.Work, "tModLoader-Logs", "server.log") : lab.Log);
 
 	public JsonNode Beat() => Files.Read(Path.Combine(run, "heartbeat.json"));
 
@@ -288,37 +312,47 @@ sealed class Game : IDisposable
 	public (string kind, string detail) Until(Func<bool> done, TimeSpan limit, TimeSpan startLimit, TimeSpan hangLimit) {
 		var watch = Stopwatch.StartNew();
 		while (true) {
-			if (done())
-				return default;
-			if (process.HasExited) {
-				Thread.Sleep(300);
-				if (done())
-					return default;
-				return LoadError() is string l ? ("load", l) : ("crash", $"The game closed by itself (code 0x{process.ExitCode:X8}). {LastWords() ?? Tail()}");
-			}
-			Behind();
-			var beat = Beat();
-			phase = (string)beat?["phase"] ?? phase; // null: it is being written, keep the last one
-			long now = (long?)beat?["updates"] ?? updates;
-			if (now != updates) {
-				updates = now;
-				sinceUpdate.Restart();
-			}
-			if (phase is null or "loading") {
-				if (LoadError() is string error)
-					return ("load", error);
-				if (sinceStart.Elapsed > startLimit)
-					return ("start", $"The game did not get to the menu in {startLimit.TotalSeconds:0} s. {Tail()}");
-			}
-			else if (sinceUpdate.Elapsed > (phase == "steps" ? TimeSpan.FromSeconds(25) : hangLimit))
-				return ("hang", $"The game has not advanced for {sinceUpdate.Elapsed.TotalSeconds:0} s (phase {phase}, scenario {beat?["scenario"]}, step {beat?["step"]}): an endless loop or a lock.");
+			var stop = Look(done, startLimit, hangLimit);
+			if (stop.over)
+				return (stop.kind, stop.detail);
 			if (watch.Elapsed > limit)
-				return ("limit", $"It did not finish in {limit.TotalSeconds:0} s (phase {phase}, scenario {beat?["scenario"]}, step {beat?["step"]}).");
+				return ("limit", $"It did not finish in {limit.TotalSeconds:0} s (phase {phase}, scenario {Beat()?["scenario"]}, step {Beat()?["step"]}).");
 			Thread.Sleep(150);
 		}
 	}
 
-	string LogText() => Files.Text(lab.Log) ?? "";
+	/// <summary>Looks once. Over with no kind: the condition holds.</summary>
+	public (bool over, string kind, string detail) Look(Func<bool> done, TimeSpan startLimit, TimeSpan hangLimit) {
+		if (done())
+			return (true, null, null);
+		if (process.HasExited) {
+			Thread.Sleep(300);
+			if (done())
+				return (true, null, null);
+			if (Files.Read(Path.Combine(run, "done.json")) is JsonObject end && (bool?)end["ok"] == false)
+				return (true, "lab", "The lab failed inside the game: " + end["error"]);
+			return LoadError() is string l ? (true, "load", l) : (true, "crash", $"The game closed by itself (code 0x{process.ExitCode:X8}). {LastWords() ?? Tail()}");
+		}
+		Behind();
+		var beat = Beat();
+		phase = (string)beat?["phase"] ?? phase; // null: it is being written, keep the last one
+		long now = (long?)beat?["updates"] ?? updates;
+		if (now != updates) {
+			updates = now;
+			sinceUpdate.Restart();
+		}
+		if (phase is null or "loading") {
+			if (LoadError() is string error)
+				return (true, "load", error);
+			if (sinceStart.Elapsed > startLimit)
+				return (true, "start", $"The game did not get to the menu in {startLimit.TotalSeconds:0} s. {Tail()}");
+		}
+		else if (sinceUpdate.Elapsed > (phase == "steps" ? TimeSpan.FromSeconds(25) : hangLimit))
+			return (true, "hang", $"The game has not advanced for {sinceUpdate.Elapsed.TotalSeconds:0} s (phase {phase}, scenario {beat?["scenario"]}, step {beat?["step"]}): an endless loop or a lock.");
+		return default;
+	}
+
+	string LogText() => Files.Text(log) ?? "";
 
 	/// <summary>What .NET prints when it dies: the exception or the FailFast message, and where.</summary>
 	string LastWords() {
@@ -373,8 +407,8 @@ sealed class Game : IDisposable
 			End(process);
 		}
 		try {
-			if (File.Exists(lab.Log))
-				File.Copy(lab.Log, Path.Combine(run, "client.log"), true);
+			if (File.Exists(log))
+				File.Copy(log, Path.Combine(run, Path.GetFileName(log)), true);
 		}
 		catch (IOException) { }
 		process.Dispose();
@@ -384,6 +418,12 @@ sealed class Game : IDisposable
 static class Files
 {
 	public static readonly System.Text.Json.JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver() };
+
+	public static void Append(string file, string line) {
+		if (!string.IsNullOrWhiteSpace(line))
+			lock (Pretty)
+				File.AppendAllText(file, line + "\n");
+	}
 
 	/// <summary>Reads without getting in the way of the game, which may be writing or replacing the file. Null if it is not there.</summary>
 	public static string Text(string file) {

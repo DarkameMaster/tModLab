@@ -51,7 +51,7 @@ op("mod_call","code","Calls Mod.Call of a loaded mod.",{"mod":p("string","Mod na
 op("call","code","Calls a static method of a mod or of the game.",{"method":p("string","\"ModName:Full.Type.Name.Method\"; use Terraria: for the game.",True),"args":p("array","Arguments.",default=[]),"as":p("string","Save the result under this name.")},{"op":"call","method":"SampleMod:SampleMod.SampleRules.Double","args":[21],"as":"r"})
 op("smoke","auto","Tries every item, NPC, tile, wall and buff of a mod, one by one, and reports which ones throw exceptions, freeze or crash the game.",{"mod":p("string","Mod name. Default: the mod under test."),"kinds":p("strings","Any of items, npcs, tiles, walls, buffs, projectiles. Default: all but projectiles, which are only thrown by the items and NPCs that use them; alone, without their owner, many fail without being a bug."),"ticks":p("int","Ticks per piece of content.",default=45),"only":p("string","Only content whose name contains this text."),"max":p("int","At most this many of each kind.",default=100000)},{"op":"smoke","kinds":["items"]})
 PROBES=[
- ("player.<member>","The local player. Any field or property of Terraria.Player, plus life, max_life, mana, max_mana, x, y (tiles), dead, held.","player.life"),
+ ("player.<member> / player[n].<member>","The local player; on the server, player 1. player[2] is what this game knows of player 2 of a multiplayer scenario. Any field or property of Terraria.Player, plus life, max_life, mana, max_mana, x, y (tiles), dead, held.","player.life"),
  ("npc[X] / npc[X].<member>","First living NPC of type X or with alias X. Any member of NPC, plus x, y, name; .ModNPC.<member> reaches your own class. Missing if there is none.","npc[boss].ModNPC.phase"),
  ("projectile[X] / projectile[X].<member>","Same for projectiles.","projectile[SampleMod/SampleBolt].damage"),
  ("count.npc[X] | count.projectile[X] | count.item[X]","How many are active in the world (item = dropped stack total). X = * counts all.","count.npc[*]"),
@@ -59,13 +59,17 @@ PROBES=[
  ("buff[X] / buff[X@alias]","Ticks left of a buff on the player, or on the NPC alias. 0 = does not have it.","buff[OnFire@slime]"),
  ("tile[x,y].<member>","Tile at absolute coordinates, or tile[+dx,+dy] relative to the player's feet: type (name), id, active, wall, liquid.","tile[+3,+0].type"),
  ("world.<member>","Static member of Terraria.Main, or of NPC for downed* flags, plus player-independent name.","world.dayTime"),
- ("modplayer[Mod/Name].<member>","Member of your ModPlayer.","modplayer[SampleMod/SamplePlayer].charge"),
+ ("modplayer[Mod/Name].<member>","Member of your ModPlayer. modplayer[Mod/Name@2] is the copy that this game has of player 2: the way to see whether your data is synchronized.","modplayer[SampleMod/SamplePlayer].charge"),
  ("modsystem[Mod/Name].<member>","Member of your ModSystem.","modsystem[SampleMod/SampleSystem].ticks"),
  ("modconfig[Mod/Name].<member>","Member of your ModConfig.","modconfig[SampleMod/SampleConfig].Power"),
  ("static[Mod:Full.Type.Name].<member>","Static member of any class of a mod (Terraria: for the game).","static[SampleMod:SampleMod.SampleRules].Version"),
  ("recipe[X]","Number of recipes that create item X.","recipe[SampleMod/SampleBlaster]"),
  ("saved.<name>","A value stored with save, mod_call or call.","saved.charge"),
 ]
+# Who can run each operation when a scenario has several players: any game, only a player's, only the server's, or none.
+SIDES={"server":"spawn_npc drop_item clear_entities place_tile kill_tile place_wall set_time","alone":"save_and_reload smoke",
+ "any":"expect wait_until expect_always save log wait hit_npc kill_npc spawn_projectile set mod_call call"}
+for o in O: o["side"]=next((k for k,v in SIDES.items() if o["op"] in v.split()),"player")
 out={"version":1,"comparisons":CMP,
  "position":{"doc":"All coordinates are in tiles. {\"dx\",\"dy\"}: relative to the player's feet (dx positive = right, dy negative = up). {\"x\",\"y\"}: absolute. {\"npc\":\"alias or type\"} or {\"projectile\":...}: its centre; add dx, dy for an offset. {\"spawn\":true}: the world spawn."},
  "names":{"doc":"Content names: vanilla internal names (\"BlueSlime\", \"WoodenArrow\") as in ItemID/NPCID/..., mod content as \"ModName/InternalName\", or a numeric id."},
@@ -84,8 +88,9 @@ out={"version":1,"comparisons":CMP,
     "items":p("array","Names, or {item, stack, slot, prefix}.",default=[]),
     "equip":p("array","Names, or {item, slot}.",default=[]),
     "starting_items":p("bool","Give the normal starting items, including those your mod adds.",default=False)}},
+  "players":p("int","1 to 4. With 2 or more it is a multiplayer scenario: a dedicated server on this PC, one game per player, and every step says who runs it with \"on\".",default=1),
   "seed":p("int","Seed of Main.rand when the steps start.",default=1),
-  "speed":p("string","max runs as fast as the PC allows; use normal if the mod depends on the real clock.",default="normal",enum=["normal","max"]),
+  "speed":p("string","max runs as fast as the PC allows; use normal if the mod depends on the real clock. Multiplayer scenarios always run at normal speed.",default="normal",enum=["normal","max"]),
   "timeout":p("int","Most ticks the whole scenario may take.",default=7200),
   "allow_exceptions":p("bool","Do not fail on unhandled exceptions of the mod.",default=False),
   "expect_verdict":p("string","For scenarios that must not pass (they prove the lab notices). Used by --check-expected.",enum=["PASS","FAIL","INCONCLUSIVE"]),

@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../spec/scenario.schema.json",
+  "scenarios": [
+    {
+      "name": "bug-ring-is-not-synchronized",
+      "expect_verdict": "FAIL",
+      "players": 2,
+      "player": { "items": ["BuggyMod/SecretiveRing"] },
+      "steps": [
+        { "op": "use_item", "on": 1, "item": "BuggyMod/SecretiveRing" },
+        { "op": "expect", "on": 1, "probe": "modplayer[BuggyMod/BuggyPlayer].Charge", "value": 1 },
+        { "op": "wait_until", "on": 2, "probe": "modplayer[BuggyMod/BuggyPlayer@1].Charge", "value": 1, "timeout": 180, "message": "player 2 does not know the charge of player 1" }
+      ]
+    },
+    {
+      "name": "bug-only-on-the-server",
+      "description": "The exception happens on the server: the games of the players look fine.",
+      "expect_verdict": "FAIL",
+      "players": 2,
+      "steps": [
+        { "op": "spawn_npc", "npc": "BuggyMod/LonelySlime", "as": "slime" },
+        { "op": "expect", "on": "all", "probe": "npc[slime]", "is": "exists" }
+      ]
+    },
+    {
+      "name": "bug-one-player-crashes",
+      "expect_verdict": "FAIL",
+      "players": 2,
+      "player": { "items": ["BuggyMod/DeadlyHorn"] },
+      "steps": [
+        { "op": "use_item", "on": 2, "item": "BuggyMod/DeadlyHorn" },
+        { "op": "expect", "on": 1, "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    }
+  ]
+}

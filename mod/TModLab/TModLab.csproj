@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only for editors. The tmodlab tool compiles this mod with tModLoader itself. Set TMLPath to your tModLoader folder. -->
+  <Import Project="$(TMLPath)\tMLMod.targets" Condition="'$(TMLPath)' != ''" />
+  <PropertyGroup><AssemblyName>TModLab</AssemblyName><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+</Project>

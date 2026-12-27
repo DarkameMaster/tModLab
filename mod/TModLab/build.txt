@@ -1,0 +1,8 @@
+displayName = tModLab (test lab)
+author = tModLab contributors
+version = 0.1
+side = Client
+hideCode = false
+hideResources = false
+includeSource = true
+buildIgnore = bin\*, obj\*, *.csproj, *.csproj.user, .vs\*, Properties\*

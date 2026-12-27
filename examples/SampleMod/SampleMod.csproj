@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(TMLPath)\tMLMod.targets" Condition="'$(TMLPath)' != ''" />
+  <PropertyGroup><AssemblyName>SampleMod</AssemblyName><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+</Project>

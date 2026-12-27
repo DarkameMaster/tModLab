@@ -1,0 +1,1196 @@
+{
+ "version": 1,
+ "comparisons": [
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+  "~=",
+  "contains",
+  "exists",
+  "missing"
+ ],
+ "position": {
+  "doc": "All coordinates are in tiles. {\"dx\",\"dy\"}: relative to the player's feet (dx positive = right, dy negative = up). {\"x\",\"y\"}: absolute. {\"npc\":\"alias or type\"} or {\"projectile\":...}: its centre; add dx, dy for an offset. {\"spawn\":true}: the world spawn."
+ },
+ "names": {
+  "doc": "Content names: vanilla internal names (\"BlueSlime\", \"WoodenArrow\") as in ItemID/NPCID/..., mod content as \"ModName/InternalName\", or a numeric id."
+ },
+ "scenario": {
+  "name": {
+   "type": "string",
+   "doc": "Unique name.",
+   "required": true
+  },
+  "description": {
+   "type": "string",
+   "doc": "What it proves."
+  },
+  "world": {
+   "type": "object",
+   "doc": "World to create for this scenario.",
+   "fields": {
+    "type": {
+     "type": "string",
+     "doc": "flat: a plain 4200x1200 world made in a moment. generated: the real world generator (slow, runs your worldgen).",
+     "default": "flat",
+     "enum": [
+      "flat",
+      "generated"
+     ]
+    },
+    "size": {
+     "type": "string",
+     "doc": "For generated.",
+     "default": "small",
+     "enum": [
+      "small",
+      "medium",
+      "large"
+     ]
+    },
+    "seed": {
+     "type": "string",
+     "doc": "For generated.",
+     "default": "tmodlab"
+    },
+    "difficulty": {
+     "type": "string",
+     "doc": "World difficulty.",
+     "default": "classic",
+     "enum": [
+      "classic",
+      "expert",
+      "master",
+      "journey"
+     ]
+    },
+    "hardmode": {
+     "type": "bool",
+     "doc": "Start in hardmode.",
+     "default": false
+    },
+    "crimson": {
+     "type": "bool",
+     "doc": "Crimson instead of corruption.",
+     "default": false
+    },
+    "natural_spawns": {
+     "type": "bool",
+     "doc": "Let enemies spawn on their own.",
+     "default": false
+    }
+   }
+  },
+  "player": {
+   "type": "object",
+   "doc": "Character to create.",
+   "fields": {
+    "life": {
+     "type": "int",
+     "doc": "Base maximum life, full.",
+     "default": 100
+    },
+    "mana": {
+     "type": "int",
+     "doc": "Base maximum mana, full.",
+     "default": 20
+    },
+    "items": {
+     "type": "array",
+     "doc": "Names, or {item, stack, slot, prefix}.",
+     "default": []
+    },
+    "equip": {
+     "type": "array",
+     "doc": "Names, or {item, slot}.",
+     "default": []
+    },
+    "starting_items": {
+     "type": "bool",
+     "doc": "Give the normal starting items, including those your mod adds.",
+     "default": false
+    }
+   }
+  },
+  "seed": {
+   "type": "int",
+   "doc": "Seed of Main.rand when the steps start.",
+   "default": 1
+  },
+  "speed": {
+   "type": "string",
+   "doc": "max runs as fast as the PC allows; use normal if the mod depends on the real clock.",
+   "default": "normal",
+   "enum": [
+    "normal",
+    "max"
+   ]
+  },
+  "timeout": {
+   "type": "int",
+   "doc": "Most ticks the whole scenario may take.",
+   "default": 7200
+  },
+  "allow_exceptions": {
+   "type": "bool",
+   "doc": "Do not fail on unhandled exceptions of the mod.",
+   "default": false
+  },
+  "expect_verdict": {
+   "type": "string",
+   "doc": "For scenarios that must not pass (they prove the lab notices). Used by --check-expected.",
+   "enum": [
+    "PASS",
+    "FAIL",
+    "INCONCLUSIVE"
+   ]
+  },
+  "steps": {
+   "type": "steps",
+   "doc": "Steps, in order.",
+   "required": true
+  }
+ },
+ "ops": [
+  {
+   "op": "expect",
+   "group": "check",
+   "doc": "Checks once, now. A failed expect is recorded and the scenario goes on.",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to read. See PROBES.",
+     "required": true
+    },
+    "is": {
+     "type": "string",
+     "doc": "Comparison.",
+     "default": "==",
+     "enum": [
+      "==",
+      "!=",
+      "<",
+      "<=",
+      ">",
+      ">=",
+      "~=",
+      "contains",
+      "exists",
+      "missing"
+     ]
+    },
+    "value": {
+     "type": "value",
+     "doc": "Literal, or {\"saved\":\"name\",\"add\":n,\"times\":n}. Not used by exists/missing."
+    },
+    "tolerance": {
+     "type": "number",
+     "doc": "For ~= (default 0.01)."
+    },
+    "message": {
+     "type": "string",
+     "doc": "Shown when it fails."
+    }
+   },
+   "example": {
+    "op": "expect",
+    "probe": "npc[slime].life",
+    "is": "<",
+    "value": 25
+   }
+  },
+  {
+   "op": "wait_until",
+   "group": "check",
+   "doc": "Checks every tick until true. Fails and stops the scenario at the timeout.",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to read. See PROBES.",
+     "required": true
+    },
+    "is": {
+     "type": "string",
+     "doc": "Comparison.",
+     "default": "==",
+     "enum": [
+      "==",
+      "!=",
+      "<",
+      "<=",
+      ">",
+      ">=",
+      "~=",
+      "contains",
+      "exists",
+      "missing"
+     ]
+    },
+    "value": {
+     "type": "value",
+     "doc": "Literal, or {\"saved\":\"name\",\"add\":n,\"times\":n}. Not used by exists/missing."
+    },
+    "tolerance": {
+     "type": "number",
+     "doc": "For ~= (default 0.01)."
+    },
+    "timeout": {
+     "type": "int",
+     "doc": "Ticks to wait (60 = 1 s).",
+     "default": 600
+    },
+    "message": {
+     "type": "string",
+     "doc": "Shown when it fails."
+    }
+   },
+   "example": {
+    "op": "wait_until",
+    "probe": "npc[slime]",
+    "is": "missing",
+    "timeout": 300
+   }
+  },
+  {
+   "op": "expect_always",
+   "group": "check",
+   "doc": "The condition must hold on every tick of the window.",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to read. See PROBES.",
+     "required": true
+    },
+    "is": {
+     "type": "string",
+     "doc": "Comparison.",
+     "default": "==",
+     "enum": [
+      "==",
+      "!=",
+      "<",
+      "<=",
+      ">",
+      ">=",
+      "~=",
+      "contains",
+      "exists",
+      "missing"
+     ]
+    },
+    "value": {
+     "type": "value",
+     "doc": "Literal, or {\"saved\":\"name\",\"add\":n,\"times\":n}. Not used by exists/missing."
+    },
+    "tolerance": {
+     "type": "number",
+     "doc": "For ~= (default 0.01)."
+    },
+    "ticks": {
+     "type": "int",
+     "doc": "Length of the window.",
+     "default": 60
+    },
+    "message": {
+     "type": "string",
+     "doc": "Shown when it fails."
+    }
+   },
+   "example": {
+    "op": "expect_always",
+    "probe": "player.life",
+    "is": ">",
+    "value": 0,
+    "ticks": 120
+   }
+  },
+  {
+   "op": "expect_chat",
+   "group": "check",
+   "doc": "A chat line containing the text has appeared since the scenario started.",
+   "params": {
+    "text": {
+     "type": "string",
+     "doc": "Text to look for (case-insensitive).",
+     "required": true
+    },
+    "absent": {
+     "type": "bool",
+     "doc": "Pass only if it did NOT appear.",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "expect_chat",
+    "text": "boss has awoken"
+   }
+  },
+  {
+   "op": "save",
+   "group": "check",
+   "doc": "Remembers a probe's value for later comparisons.",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to read.",
+     "required": true
+    },
+    "as": {
+     "type": "string",
+     "doc": "Name.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "save",
+    "probe": "npc[slime].life",
+    "as": "before"
+   }
+  },
+  {
+   "op": "log",
+   "group": "check",
+   "doc": "Writes a value or a text to the report. Checks nothing.",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to read."
+    },
+    "text": {
+     "type": "string",
+     "doc": "Free text."
+    }
+   },
+   "example": {
+    "op": "log",
+    "probe": "player.statDefense"
+   }
+  },
+  {
+   "op": "screenshot",
+   "group": "check",
+   "doc": "Saves the next frame as PNG.",
+   "params": {
+    "name": {
+     "type": "string",
+     "doc": "File name without extension.",
+     "required": true
+    },
+    "ui": {
+     "type": "bool",
+     "doc": "Include the interface.",
+     "default": true
+    }
+   },
+   "example": {
+    "op": "screenshot",
+    "name": "after-hit"
+   }
+  },
+  {
+   "op": "wait",
+   "group": "time",
+   "doc": "Lets the game run.",
+   "params": {
+    "ticks": {
+     "type": "int",
+     "doc": "60 ticks = 1 second.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "wait",
+    "ticks": 60
+   }
+  },
+  {
+   "op": "control",
+   "group": "input",
+   "doc": "Holds real game inputs through the normal input pipeline.",
+   "params": {
+    "keys": {
+     "type": "strings",
+     "doc": "Trigger names: Left Right Up Down Jump MouseLeft MouseRight Grapple QuickMount QuickHeal QuickMana QuickBuff Inventory Throw SmartSelect ... or a mod keybind \"ModName/KeybindName\".",
+     "required": true
+    },
+    "ticks": {
+     "type": "int",
+     "doc": "How long.",
+     "default": 30
+    },
+    "aim": {
+     "type": "position",
+     "doc": "Where the cursor points."
+    },
+    "background": {
+     "type": "bool",
+     "doc": "Go to the next step at once while the keys stay held.",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "control",
+    "keys": [
+     "Right",
+     "Jump"
+    ],
+    "ticks": 45
+   }
+  },
+  {
+   "op": "use_item",
+   "group": "input",
+   "doc": "Selects an item of the inventory and clicks with it, waiting for each use to finish.",
+   "params": {
+    "item": {
+     "type": "item",
+     "doc": "Item to use. Default: the selected one."
+    },
+    "times": {
+     "type": "int",
+     "doc": "How many uses.",
+     "default": 1
+    },
+    "aim": {
+     "type": "position",
+     "doc": "Where the cursor points. Default: 10 tiles in front."
+    },
+    "alt": {
+     "type": "bool",
+     "doc": "Right click (alternate use).",
+     "default": false
+    },
+    "allow_refusal": {
+     "type": "bool",
+     "doc": "Do not fail if the game refuses the use (no ammo, no mana, CanUseItem false).",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "use_item",
+    "item": "SampleMod/SampleBlaster",
+    "times": 3,
+    "aim": {
+     "npc": "slime"
+    }
+   }
+  },
+  {
+   "op": "command",
+   "group": "input",
+   "doc": "Runs a chat command as if typed.",
+   "params": {
+    "text": {
+     "type": "string",
+     "doc": "Including the slash.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "command",
+    "text": "/sample hello"
+   }
+  },
+  {
+   "op": "give",
+   "group": "player",
+   "doc": "Puts an item in the inventory.",
+   "params": {
+    "item": {
+     "type": "item",
+     "doc": "Item.",
+     "required": true
+    },
+    "stack": {
+     "type": "int",
+     "doc": "Amount.",
+     "default": 1
+    },
+    "slot": {
+     "type": "int",
+     "doc": "Inventory slot 0-57 (0-9 hotbar, 54-57 ammo). Default: first free."
+    },
+    "prefix": {
+     "type": "int",
+     "doc": "Prefix id.",
+     "default": 0
+    }
+   },
+   "example": {
+    "op": "give",
+    "item": "WoodenArrow",
+    "stack": 999,
+    "slot": 54
+   }
+  },
+  {
+   "op": "equip",
+   "group": "player",
+   "doc": "Equips an item.",
+   "params": {
+    "item": {
+     "type": "item",
+     "doc": "Item.",
+     "required": true
+    },
+    "slot": {
+     "type": "string",
+     "doc": "Where.",
+     "default": "auto",
+     "enum": [
+      "auto",
+      "head",
+      "body",
+      "legs",
+      "accessory1",
+      "accessory2",
+      "accessory3",
+      "accessory4",
+      "accessory5"
+     ]
+    }
+   },
+   "example": {
+    "op": "equip",
+    "item": "SampleMod/SampleCharm"
+   }
+  },
+  {
+   "op": "clear_inventory",
+   "group": "player",
+   "doc": "Empties inventory, equipment and cursor.",
+   "params": {},
+   "example": {
+    "op": "clear_inventory"
+   }
+  },
+  {
+   "op": "teleport",
+   "group": "player",
+   "doc": "Moves the player.",
+   "params": {
+    "to": {
+     "type": "position",
+     "doc": "Destination of the feet.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "teleport",
+    "to": {
+     "dx": 20
+    }
+   }
+  },
+  {
+   "op": "set_player",
+   "group": "player",
+   "doc": "Sets vital stats.",
+   "params": {
+    "life": {
+     "type": "int",
+     "doc": "Current life."
+    },
+    "max_life": {
+     "type": "int",
+     "doc": "Base maximum life."
+    },
+    "mana": {
+     "type": "int",
+     "doc": "Current mana."
+    },
+    "max_mana": {
+     "type": "int",
+     "doc": "Base maximum mana."
+    },
+    "god": {
+     "type": "bool",
+     "doc": "Take no damage."
+    }
+   },
+   "example": {
+    "op": "set_player",
+    "max_life": 400,
+    "life": 400,
+    "god": true
+   }
+  },
+  {
+   "op": "hurt_player",
+   "group": "player",
+   "doc": "Damages the player through the normal pipeline (defense, hooks, immunity).",
+   "params": {
+    "damage": {
+     "type": "int",
+     "doc": "Damage before defense.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "hurt_player",
+    "damage": 50
+   }
+  },
+  {
+   "op": "add_buff",
+   "group": "player",
+   "doc": "Gives a buff to the player or an NPC.",
+   "params": {
+    "buff": {
+     "type": "buff",
+     "doc": "Buff.",
+     "required": true
+    },
+    "ticks": {
+     "type": "int",
+     "doc": "Duration.",
+     "default": 600
+    },
+    "npc": {
+     "type": "npc",
+     "doc": "NPC (name or alias) instead of the player."
+    }
+   },
+   "example": {
+    "op": "add_buff",
+    "buff": "OnFire",
+    "ticks": 300,
+    "npc": "slime"
+   }
+  },
+  {
+   "op": "clear_buffs",
+   "group": "player",
+   "doc": "Removes every buff from the player.",
+   "params": {},
+   "example": {
+    "op": "clear_buffs"
+   }
+  },
+  {
+   "op": "craft",
+   "group": "player",
+   "doc": "Crafts an item with the inventory and nearby stations. Fails if the recipe is not available.",
+   "params": {
+    "item": {
+     "type": "item",
+     "doc": "Result.",
+     "required": true
+    },
+    "to_inventory": {
+     "type": "bool",
+     "doc": "Move the result from the cursor to the inventory.",
+     "default": true
+    }
+   },
+   "example": {
+    "op": "craft",
+    "item": "SampleMod/SampleBlaster"
+   }
+  },
+  {
+   "op": "spawn_npc",
+   "group": "world",
+   "doc": "Spawns an NPC.",
+   "params": {
+    "npc": {
+     "type": "npc_type",
+     "doc": "NPC type.",
+     "required": true
+    },
+    "at": {
+     "type": "position",
+     "doc": "Default: 15 tiles in front of the player."
+    },
+    "as": {
+     "type": "string",
+     "doc": "Alias to use in probes, aims and other steps."
+    },
+    "life": {
+     "type": "int",
+     "doc": "Override maximum life."
+    },
+    "still": {
+     "type": "bool",
+     "doc": "Freeze it: no AI, no gravity, no contact damage.",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "spawn_npc",
+    "npc": "BlueSlime",
+    "at": {
+     "dx": 12
+    },
+    "as": "slime"
+   }
+  },
+  {
+   "op": "hit_npc",
+   "group": "world",
+   "doc": "Damages an NPC through the normal pipeline (defense, hooks).",
+   "params": {
+    "npc": {
+     "type": "npc",
+     "doc": "NPC (name or alias).",
+     "required": true
+    },
+    "damage": {
+     "type": "int",
+     "doc": "Damage before defense.",
+     "required": true
+    },
+    "knockback": {
+     "type": "number",
+     "doc": "Knockback.",
+     "default": 0
+    }
+   },
+   "example": {
+    "op": "hit_npc",
+    "npc": "slime",
+    "damage": 10
+   }
+  },
+  {
+   "op": "kill_npc",
+   "group": "world",
+   "doc": "Kills NPCs with death effects and loot.",
+   "params": {
+    "npc": {
+     "type": "npc",
+     "doc": "NPC (name or alias).",
+     "required": true
+    },
+    "all": {
+     "type": "bool",
+     "doc": "All that match.",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "kill_npc",
+    "npc": "slime"
+   }
+  },
+  {
+   "op": "spawn_projectile",
+   "group": "world",
+   "doc": "Spawns a projectile owned by the player.",
+   "params": {
+    "projectile": {
+     "type": "projectile",
+     "doc": "Projectile type.",
+     "required": true
+    },
+    "at": {
+     "type": "position",
+     "doc": "Default: the player."
+    },
+    "velocity": {
+     "type": "numbers",
+     "doc": "[x, y] pixels per tick.",
+     "default": [
+      0,
+      0
+     ]
+    },
+    "damage": {
+     "type": "int",
+     "doc": "Damage.",
+     "default": 10
+    },
+    "knockback": {
+     "type": "number",
+     "doc": "Knockback.",
+     "default": 0
+    },
+    "as": {
+     "type": "string",
+     "doc": "Alias."
+    }
+   },
+   "example": {
+    "op": "spawn_projectile",
+    "projectile": "SampleMod/SampleBolt",
+    "velocity": [
+     8,
+     0
+    ],
+    "as": "bolt"
+   }
+  },
+  {
+   "op": "drop_item",
+   "group": "world",
+   "doc": "Drops an item in the world.",
+   "params": {
+    "item": {
+     "type": "item",
+     "doc": "Item.",
+     "required": true
+    },
+    "stack": {
+     "type": "int",
+     "doc": "Amount.",
+     "default": 1
+    },
+    "at": {
+     "type": "position",
+     "doc": "Default: 15 tiles in front of the player."
+    }
+   },
+   "example": {
+    "op": "drop_item",
+    "item": "Gel",
+    "stack": 5
+   }
+  },
+  {
+   "op": "clear_entities",
+   "group": "world",
+   "doc": "Removes NPCs, projectiles and dropped items without effects.",
+   "params": {
+    "kinds": {
+     "type": "strings",
+     "doc": "Any of npcs, projectiles, items. Default: all."
+    }
+   },
+   "example": {
+    "op": "clear_entities",
+    "kinds": [
+     "projectiles"
+    ]
+   }
+  },
+  {
+   "op": "place_tile",
+   "group": "world",
+   "doc": "Places a tile or furniture, or fills a rectangle.",
+   "params": {
+    "tile": {
+     "type": "tile",
+     "doc": "Tile type.",
+     "required": true
+    },
+    "at": {
+     "type": "position",
+     "doc": "Tile. For rectangles, the top left corner.",
+     "required": true
+    },
+    "w": {
+     "type": "int",
+     "doc": "Width.",
+     "default": 1
+    },
+    "h": {
+     "type": "int",
+     "doc": "Height.",
+     "default": 1
+    },
+    "style": {
+     "type": "int",
+     "doc": "Style.",
+     "default": 0
+    }
+   },
+   "example": {
+    "op": "place_tile",
+    "tile": "WorkBenches",
+    "at": {
+     "dx": 3
+    }
+   }
+  },
+  {
+   "op": "kill_tile",
+   "group": "world",
+   "doc": "Breaks tiles with drops and hooks.",
+   "params": {
+    "at": {
+     "type": "position",
+     "doc": "Tile. For rectangles, the top left corner.",
+     "required": true
+    },
+    "w": {
+     "type": "int",
+     "doc": "Width.",
+     "default": 1
+    },
+    "h": {
+     "type": "int",
+     "doc": "Height.",
+     "default": 1
+    },
+    "no_item": {
+     "type": "bool",
+     "doc": "Drop nothing.",
+     "default": false
+    }
+   },
+   "example": {
+    "op": "kill_tile",
+    "at": {
+     "dx": 3
+    }
+   }
+  },
+  {
+   "op": "place_wall",
+   "group": "world",
+   "doc": "Places a wall.",
+   "params": {
+    "wall": {
+     "type": "wall",
+     "doc": "Wall type.",
+     "required": true
+    },
+    "at": {
+     "type": "position",
+     "doc": "Top left corner.",
+     "required": true
+    },
+    "w": {
+     "type": "int",
+     "doc": "Width.",
+     "default": 1
+    },
+    "h": {
+     "type": "int",
+     "doc": "Height.",
+     "default": 1
+    }
+   },
+   "example": {
+    "op": "place_wall",
+    "wall": "Wood",
+    "at": {
+     "dx": 3
+    },
+    "w": 5,
+    "h": 5
+   }
+  },
+  {
+   "op": "set_time",
+   "group": "world",
+   "doc": "Sets the time of day.",
+   "params": {
+    "time": {
+     "type": "string",
+     "doc": "Moment.",
+     "required": true,
+     "enum": [
+      "dawn",
+      "noon",
+      "dusk",
+      "midnight"
+     ]
+    }
+   },
+   "example": {
+    "op": "set_time",
+    "time": "midnight"
+   }
+  },
+  {
+   "op": "save_and_reload",
+   "group": "world",
+   "doc": "Saves, leaves the world and enters again: tests SaveData/LoadData. Aliases of NPCs and projectiles are lost.",
+   "params": {},
+   "example": {
+    "op": "save_and_reload"
+   }
+  },
+  {
+   "op": "set",
+   "group": "code",
+   "doc": "Writes a field or property (same syntax as probes that end in a member).",
+   "params": {
+    "probe": {
+     "type": "probe",
+     "doc": "What to write.",
+     "required": true
+    },
+    "value": {
+     "type": "value",
+     "doc": "New value.",
+     "required": true
+    }
+   },
+   "example": {
+    "op": "set",
+    "probe": "world.hardMode",
+    "value": true
+   }
+  },
+  {
+   "op": "mod_call",
+   "group": "code",
+   "doc": "Calls Mod.Call of a loaded mod.",
+   "params": {
+    "mod": {
+     "type": "string",
+     "doc": "Mod name.",
+     "required": true
+    },
+    "args": {
+     "type": "array",
+     "doc": "Arguments.",
+     "default": []
+    },
+    "as": {
+     "type": "string",
+     "doc": "Save the result under this name."
+    }
+   },
+   "example": {
+    "op": "mod_call",
+    "mod": "SampleMod",
+    "args": [
+     "GetCharge"
+    ],
+    "as": "charge"
+   }
+  },
+  {
+   "op": "call",
+   "group": "code",
+   "doc": "Calls a static method of a mod or of the game.",
+   "params": {
+    "method": {
+     "type": "string",
+     "doc": "\"ModName:Full.Type.Name.Method\"; use Terraria: for the game.",
+     "required": true
+    },
+    "args": {
+     "type": "array",
+     "doc": "Arguments.",
+     "default": []
+    },
+    "as": {
+     "type": "string",
+     "doc": "Save the result under this name."
+    }
+   },
+   "example": {
+    "op": "call",
+    "method": "SampleMod:SampleMod.SampleRules.Double",
+    "args": [
+     21
+    ],
+    "as": "r"
+   }
+  },
+  {
+   "op": "smoke",
+   "group": "auto",
+   "doc": "Tries every item, NPC, projectile, tile, wall and buff of a mod and reports which ones throw exceptions.",
+   "params": {
+    "mod": {
+     "type": "string",
+     "doc": "Mod name. Default: the mod under test."
+    },
+    "kinds": {
+     "type": "strings",
+     "doc": "Any of items, npcs, projectiles, tiles, walls, buffs. Default: all."
+    },
+    "ticks": {
+     "type": "int",
+     "doc": "Ticks per piece of content.",
+     "default": 45
+    },
+    "only": {
+     "type": "string",
+     "doc": "Only content whose name contains this text."
+    },
+    "max": {
+     "type": "int",
+     "doc": "At most this many of each kind.",
+     "default": 100000
+    }
+   },
+   "example": {
+    "op": "smoke",
+    "kinds": [
+     "items"
+    ]
+   }
+  }
+ ],
+ "probes": [
+  {
+   "probe": "player.<member>",
+   "doc": "The local player. Any field or property of Terraria.Player, plus life, max_life, mana, max_mana, x, y (tiles), dead, held.",
+   "example": "player.life"
+  },
+  {
+   "probe": "npc[X] / npc[X].<member>",
+   "doc": "First living NPC of type X or with alias X. Any member of NPC, plus x, y, name; .ModNPC.<member> reaches your own class. Missing if there is none.",
+   "example": "npc[boss].ModNPC.phase"
+  },
+  {
+   "probe": "projectile[X] / projectile[X].<member>",
+   "doc": "Same for projectiles.",
+   "example": "projectile[SampleMod/SampleBolt].damage"
+  },
+  {
+   "probe": "count.npc[X] | count.projectile[X] | count.item[X]",
+   "doc": "How many are active in the world (item = dropped stack total). X = * counts all.",
+   "example": "count.npc[*]"
+  },
+  {
+   "probe": "inventory[X]",
+   "doc": "How many the player carries.",
+   "example": "inventory[Gel]"
+  },
+  {
+   "probe": "buff[X] / buff[X@alias]",
+   "doc": "Ticks left of a buff on the player, or on the NPC alias. 0 = does not have it.",
+   "example": "buff[OnFire@slime]"
+  },
+  {
+   "probe": "tile[x,y].<member>",
+   "doc": "Tile at absolute coordinates, or tile[+dx,+dy] relative to the player's feet: type (name), id, active, wall, liquid.",
+   "example": "tile[+3,+0].type"
+  },
+  {
+   "probe": "world.<member>",
+   "doc": "Static member of Terraria.Main, or of NPC for downed* flags, plus player-independent name.",
+   "example": "world.dayTime"
+  },
+  {
+   "probe": "modplayer[Mod/Name].<member>",
+   "doc": "Member of your ModPlayer.",
+   "example": "modplayer[SampleMod/SamplePlayer].charge"
+  },
+  {
+   "probe": "modsystem[Mod/Name].<member>",
+   "doc": "Member of your ModSystem.",
+   "example": "modsystem[SampleMod/SampleSystem].ticks"
+  },
+  {
+   "probe": "modconfig[Mod/Name].<member>",
+   "doc": "Member of your ModConfig.",
+   "example": "modconfig[SampleMod/SampleConfig].Power"
+  },
+  {
+   "probe": "static[Mod:Full.Type.Name].<member>",
+   "doc": "Static member of any class of a mod (Terraria: for the game).",
+   "example": "static[SampleMod:SampleMod.SampleRules].Version"
+  },
+  {
+   "probe": "recipe[X]",
+   "doc": "Number of recipes that create item X.",
+   "example": "recipe[SampleMod/SampleBlaster]"
+  },
+  {
+   "probe": "saved.<name>",
+   "doc": "A value stored with save, mod_call or call.",
+   "example": "saved.charge"
+  }
+ ]
+}

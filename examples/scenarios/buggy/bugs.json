@@ -1,0 +1,76 @@
+{
+  "$schema": "../../../spec/scenario.schema.json",
+  "scenarios": [
+    {
+      "name": "bug-charge-is-lost",
+      "expect_verdict": "FAIL",
+      "steps": [
+        { "op": "set", "probe": "modplayer[BuggyMod/BuggyPlayer].Charge", "value": 5 },
+        { "op": "save_and_reload" },
+        { "op": "expect", "probe": "modplayer[BuggyMod/BuggyPlayer].Charge", "value": 5 }
+      ]
+    },
+    {
+      "name": "bug-sword-does-no-damage",
+      "expect_verdict": "FAIL",
+      "player": { "items": ["BuggyMod/HarmlessSword"] },
+      "steps": [
+        { "op": "spawn_npc", "npc": "BlueSlime", "at": { "dx": 2 }, "as": "slime", "still": true, "life": 500 },
+        { "op": "use_item", "times": 2, "aim": { "npc": "slime" } },
+        { "op": "expect", "probe": "npc[slime].life", "is": "<", "value": 500 }
+      ]
+    },
+    {
+      "name": "bug-hidden-exception",
+      "description": "The game hides this exception: without the lab the item just seems to work.",
+      "expect_verdict": "FAIL",
+      "player": { "items": ["BuggyMod/CrashingStaff"] },
+      "steps": [
+        { "op": "use_item", "allow_refusal": true },
+        { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    },
+    {
+      "name": "not-a-bug-handled-exception",
+      "description": "An exception that the mod catches by itself does not count.",
+      "expect_verdict": "PASS",
+      "player": { "items": ["BuggyMod/CarefulRod"] },
+      "steps": [
+        { "op": "use_item" },
+        { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    },
+    {
+      "name": "bug-smoke-finds-the-staff",
+      "expect_verdict": "FAIL",
+      "steps": [{ "op": "smoke", "only": "Staff" }]
+    },
+    {
+      "name": "lab-does-not-pass-without-checks",
+      "expect_verdict": "INCONCLUSIVE",
+      "steps": [{ "op": "wait", "ticks": 5 }]
+    },
+    {
+      "name": "lab-does-not-pass-a-wrong-name",
+      "expect_verdict": "INCONCLUSIVE",
+      "steps": [{ "op": "expect", "probe": "player.life", "is": ">", "value": 0 }, { "op": "expect", "probe": "npc[BlueSlim].life", "value": 1 }]
+    },
+    {
+      "name": "bug-freeze",
+      "expect_verdict": "FAIL",
+      "player": { "items": ["BuggyMod/FreezingBell"] },
+      "steps": [{ "op": "use_item" }, { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }]
+    },
+    {
+      "name": "bug-game-crash",
+      "expect_verdict": "FAIL",
+      "player": { "items": ["BuggyMod/DeadlyHorn"] },
+      "steps": [{ "op": "use_item" }, { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }]
+    },
+    {
+      "name": "lab-goes-on-after-a-crash",
+      "expect_verdict": "PASS",
+      "steps": [{ "op": "expect", "probe": "player.life", "is": ">", "value": 0 }]
+    }
+  ]
+}

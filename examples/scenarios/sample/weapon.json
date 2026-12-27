@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../spec/scenario.schema.json",
+  "scenarios": [
+    {
+      "name": "blaster-hurts-and-marks",
+      "description": "Three shots take life, cost mana, raise the charge and leave the mark on the target.",
+      "player": { "life": 400, "mana": 200, "items": ["SampleMod/SampleBlaster"] },
+      "steps": [
+        { "op": "spawn_npc", "npc": "BlueSlime", "at": { "dx": 12 }, "as": "slime", "still": true, "life": 1000 },
+        { "op": "save", "probe": "player.mana", "as": "mana" },
+        { "op": "use_item", "item": "SampleMod/SampleBlaster", "times": 3, "aim": { "npc": "slime" } },
+        { "op": "wait", "ticks": 30 },
+        { "op": "expect", "probe": "npc[slime].life", "is": "<", "value": 1000 },
+        { "op": "expect", "probe": "player.mana", "is": "<", "value": { "saved": "mana" } },
+        { "op": "expect", "probe": "modplayer[SampleMod/SamplePlayer].Charge", "value": 3 },
+        { "op": "expect", "probe": "buff[SampleMod/SampleMark@slime]", "is": ">", "value": 0 },
+        { "op": "screenshot", "name": "marked" }
+      ]
+    },
+    {
+      "name": "blaster-needs-mana",
+      "description": "Without mana the weapon must refuse to shoot.",
+      "player": { "items": ["SampleMod/SampleBlaster"] },
+      "steps": [
+        { "op": "save", "probe": "static[SampleMod:SampleMod.SampleRules].BoltsFired", "as": "fired" },
+        { "op": "set_player", "mana": 0 },
+        { "op": "use_item", "allow_refusal": true },
+        { "op": "expect", "probe": "count.projectile[SampleMod/SampleBolt]", "value": 0 },
+        { "op": "expect", "probe": "static[SampleMod:SampleMod.SampleRules].BoltsFired", "value": { "saved": "fired" } }
+      ]
+    },
+    {
+      "name": "blaster-recipe",
+      "description": "It is crafted from 5 gel and 10 wood at a work bench, and not without the bench.",
+      "player": { "items": [{ "item": "Gel", "stack": 5 }, { "item": "Wood", "stack": 10 }] },
+      "steps": [
+        { "op": "expect", "probe": "recipe[SampleMod/SampleBlaster]", "value": 1 },
+        { "op": "place_tile", "tile": "WorkBenches", "at": { "dx": 2 } },
+        { "op": "craft", "item": "SampleMod/SampleBlaster" },
+        { "op": "expect", "probe": "inventory[SampleMod/SampleBlaster]", "value": 1 },
+        { "op": "expect", "probe": "inventory[Gel]", "value": 0 },
+        { "op": "expect", "probe": "inventory[Wood]", "value": 0 }
+      ]
+    }
+  ]
+}

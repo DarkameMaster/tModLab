@@ -1,0 +1,1 @@
+Runs automated test scenarios for other mods. It does nothing unless the tmodlab command line tool starts the game.

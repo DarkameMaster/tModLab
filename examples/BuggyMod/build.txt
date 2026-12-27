@@ -1,0 +1,4 @@
+displayName = Buggy Mod
+author = tModLab contributors
+version = 1.0
+buildIgnore = bin\*, obj\*, *.csproj, .vs\*

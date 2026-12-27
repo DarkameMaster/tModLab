@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../spec/scenario.schema.json",
+  "scenarios": [
+    {
+      "name": "walker-phases-and-loot",
+      "description": "The walker comes closer, changes phase under half life and drops 3 gel.",
+      "player": { "life": 400 },
+      "steps": [
+        { "op": "set_player", "god": true },
+        { "op": "spawn_npc", "npc": "SampleMod/SampleWalker", "at": { "dx": 25 }, "as": "walker" },
+        { "op": "save", "probe": "npc[walker].x", "as": "x0" },
+        { "op": "expect", "probe": "npc[walker].ModNPC.Phase", "value": 1 },
+        { "op": "wait", "ticks": 60 },
+        { "op": "expect", "probe": "npc[walker].x", "is": "<", "value": { "saved": "x0", "add": -3 } },
+        { "op": "hit_npc", "npc": "walker", "damage": 60 },
+        { "op": "expect", "probe": "npc[walker].ModNPC.Phase", "value": 2 },
+        { "op": "teleport", "to": { "dx": -40 } },
+        { "op": "kill_npc", "npc": "walker" },
+        { "op": "expect", "probe": "npc[walker]", "is": "missing" },
+        { "op": "expect", "probe": "count.item[Gel]", "value": 3 }
+      ]
+    },
+    {
+      "name": "charge-survives-saving",
+      "description": "SaveData and LoadData keep the charge; the keybind and Mod.Call change it.",
+      "steps": [
+        { "op": "mod_call", "mod": "SampleMod", "args": ["AddCharge", 7] },
+        { "op": "control", "keys": ["SampleMod/Burst"], "ticks": 5 },
+        { "op": "expect", "probe": "modplayer[SampleMod/SamplePlayer].Charge", "value": 17, "message": "7 from the call and 10 from one press of the key" },
+        { "op": "save_and_reload" },
+        { "op": "mod_call", "mod": "SampleMod", "args": ["GetCharge"], "as": "charge" },
+        { "op": "expect", "probe": "saved.charge", "value": 17 }
+      ]
+    },
+    {
+      "name": "charm-command-and-code",
+      "description": "Accessory, chat command, static method and movement.",
+      "player": { "equip": ["SampleMod/SampleCharm"] },
+      "steps": [
+        { "op": "expect", "probe": "player.statDefense", "is": ">=", "value": 7 },
+        { "op": "expect", "probe": "modplayer[SampleMod/SamplePlayer].Charm", "value": true },
+        { "op": "command", "text": "/sample hello there" },
+        { "op": "expect_chat", "text": "Sample says hello there" },
+        { "op": "call", "method": "SampleMod:SampleMod.SampleRules.Double", "args": [21], "as": "r" },
+        { "op": "expect", "probe": "saved.r", "value": 42 },
+        { "op": "save", "probe": "player.x", "as": "x" },
+        { "op": "control", "keys": ["Right"], "ticks": 60 },
+        { "op": "expect", "probe": "player.x", "is": ">", "value": { "saved": "x", "add": 5 } }
+      ]
+    },
+    {
+      "name": "sample-smoke",
+      "description": "None of the content throws.",
+      "speed": "max",
+      "steps": [{ "op": "smoke", "mod": "SampleMod" }]
+    }
+  ]
+}

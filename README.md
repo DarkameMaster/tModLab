@@ -14,7 +14,7 @@ FAIL  smoke (1.2 s): 1 of 57 pieces of content have problems:
 ## What it does
 
 - **One command**: compiles a copy of your mod, opens a separate tModLoader, makes a test character and world, plays the scenario and gives a verdict.
-- **Leaves your game alone**: its own save folder, muted, behind your windows, without taking the focus or your mouse. Your mods, characters, worlds and settings are not touched.
+- **Leaves your game alone**: its own save folder, muted, and with no window: the game runs on a hidden Windows desktop, so nothing flashes and nothing takes the focus or your mouse. Add `--show` to watch it. Your mods, characters, worlds and settings are not touched.
 - **`smoke`**: tries every item, NPC, tile, wall and buff of any mod, with nothing to write. If one freezes or crashes the game, it names it and goes on with the rest.
 - **Scenarios in JSON**: 35 operations (use an item, spawn, craft, press a mod's keybind, save and reload...) and probes that read any field of the game or of your mod.
 - **Sees the exceptions that Terraria hides**, with file and line, and tells apart those your mod handles.

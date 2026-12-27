@@ -39,6 +39,7 @@ static class Program
 		  --timeout <s>      most seconds for the whole run
 		  --size <WxH>       window size (default 1280x720)
 		  --sound            do not mute the game
+		  --show             show the game window (Windows: without it the game runs on a hidden desktop)
 		  --world <json>     up: world options, as in a scenario
 		  --player <json>    up: player options, as in a scenario
 		  --running          up: let time run between orders instead of freezing it
@@ -47,7 +48,7 @@ static class Program
 		Exit codes: 0 PASS, 1 FAIL, 2 INCONCLUSIVE, 3 the mod does not compile, 4 the lab could not work, 64 wrong use.
 		""";
 
-	static readonly string[] flags = { "fast", "json", "sound", "running", "check-expected", "help" };
+	static readonly string[] flags = { "fast", "json", "sound", "show", "running", "check-expected", "help" };
 	static readonly string[] valued = { "mod", "with", "name", "only", "kinds", "configs", "out", "lab", "timeout", "size", "world", "player", "file" };
 	static readonly Dictionary<string, List<string>> opt = new();
 	static readonly List<string> free = new();
@@ -347,7 +348,7 @@ static class Program
 		Directory.CreateDirectory(dir);
 		Files.Write(Path.Combine(dir, "request.json"), new JsonObject { ["mode"] = "scenarios", ["parent_pid"] = Environment.ProcessId, ["mods"] = Names(tested), ["scenarios"] = new JsonArray(left.Select(s => s.DeepClone()).ToArray()) });
 		var (w, h) = Size();
-		using var game = lab.Start(dir, all, Get("configs"), w, h, Has("sound"));
+		using var game = lab.Start(dir, all, Get("configs"), w, h, Has("sound"), Has("show"));
 		int seen = 0;
 		bool Collect() {
 			while (seen < left.Count && Files.Read(Path.Combine(dir, $"result-{seen}.json")) is JsonObject r) {
@@ -464,7 +465,7 @@ static class Program
 		Say("Starting the game...");
 		Files.Write(Path.Combine(run, "request.json"), new JsonObject { ["mode"] = "inspect", ["parent_pid"] = Environment.ProcessId, ["mods"] = Names(tested) });
 		var (w, h) = Size();
-		using (var game = lab.Start(run, all, Get("configs"), w, h, false)) {
+		using (var game = lab.Start(run, all, Get("configs"), w, h, false, Has("show"))) {
 			var (kind, detail) = game.Until(() => File.Exists(file), TimeSpan.FromSeconds(400), TimeSpan.FromSeconds(300), TimeSpan.FromSeconds(60));
 			if (kind != null)
 				throw new LabException(detail, kind == "load" ? Exit.Fail : Exit.Lab);
@@ -507,7 +508,7 @@ static class Program
 		Files.Write(Path.Combine(run, "request.json"), new JsonObject { ["mode"] = "session", ["mods"] = Names(tested), ["freeze"] = !Has("running"), ["scenario"] = s });
 		Say("Starting the game...");
 		var (w, h) = Size();
-		var game = lab.Start(run, all, Get("configs"), w, h, Has("sound"), true);
+		var game = lab.Start(run, all, Get("configs"), w, h, Has("sound"), Has("show"), true);
 		// Noted at once: if this command is interrupted, "down" still finds the game.
 		Files.Write(SessionFile(lab.Root), new JsonObject { ["pid"] = game.Pid, ["started"] = Process.GetProcessById(game.Pid).StartTime.Ticks, ["run"] = run });
 		var (kind, detail) = game.Until(() => (string)game.Beat()?["phase"] == "waiting", TimeSpan.FromSeconds(700), TimeSpan.FromSeconds(300), TimeSpan.FromSeconds(60));

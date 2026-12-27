@@ -85,4 +85,4 @@ In `smoke`, NPCs that are parts of a boss are spawned alone, without the boss. A
 - Single player only. Nothing here proves that netcode works.
 - It does not judge looks, sound or fun. Look at the screenshots yourself (`screenshots` in the report), and say what you could not check.
 - A PASS covers only what the scenario checks.
-- The game window opens behind the others, muted, without taking the focus. While it runs, Steam shows the user as playing tModLoader.
+- On Windows the game runs muted on a hidden desktop: no window, no taskbar button, no focus change. Use `--show` only if the user wants to watch. Screenshots work either way. While it runs, Steam shows the user as playing tModLoader.

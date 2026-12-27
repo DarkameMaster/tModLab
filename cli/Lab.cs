@@ -206,7 +206,7 @@ sealed class Lab : IDisposable
 
 	public string Log => Path.Combine(Work, "tModLoader-Logs", "client.log");
 
-	public Game Start(string run, IReadOnlyList<ModFile> mods, string configs, int width, int height, bool sound, bool stays = false) {
+	public Game Start(string run, IReadOnlyList<ModFile> mods, string configs, int width, int height, bool sound, bool show, bool stays = false) {
 		if (!Install.SteamRunning)
 			throw new LabException("Steam is not running. tModLoader needs it to check that Terraria is yours. Open Steam and try again.");
 		// Everything here was made by previous runs of this lab.
@@ -239,6 +239,14 @@ sealed class Lab : IDisposable
 		var start = Host("-tmlsavedirectory", Save, "-steam");
 		start.Environment["TMODLAB_RUN"] = run;
 		start.Environment["SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN"] = "1"; // the window appears without taking the focus
+		string errors = Path.Combine(run, "stderr.log");
+		void Output(string line) => File.AppendAllText(Path.Combine(run, "stdout.log"), line + "\n");
+		void Error(string line) {
+			if (!string.IsNullOrWhiteSpace(line) && !line.Contains("Steam ID")) // the account id is nobody's business
+				File.AppendAllText(errors, line + "\n");
+		}
+		if (!show && OperatingSystem.IsWindows())
+			return new Game(stays ? Hidden.Start(start) : Hidden.Start(start, Output, Error), run, this);
 		if (stays && OperatingSystem.IsWindows()) {
 			// This game outlives the tool: it must not inherit the console or pipes of whoever called us, or they would wait for it.
 			foreach (string v in new[] { "TMODLAB_RUN", "SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN" })
@@ -252,12 +260,8 @@ sealed class Lab : IDisposable
 		var p = Process.Start(start);
 		if (stays)
 			return new Game(p, run, this);
-		p.OutputDataReceived += (_, e) => File.AppendAllText(Path.Combine(run, "stdout.log"), e.Data + "\n");
-		string errors = Path.Combine(run, "stderr.log");
-		p.ErrorDataReceived += (_, e) => {
-			if (!string.IsNullOrWhiteSpace(e.Data) && !e.Data.Contains("Steam ID")) // the account id is nobody's business
-				File.AppendAllText(errors, e.Data + "\n");
-		};
+		p.OutputDataReceived += (_, e) => Output(e.Data);
+		p.ErrorDataReceived += (_, e) => Error(e.Data);
 		p.BeginOutputReadLine();
 		p.BeginErrorReadLine();
 		return new Game(p, run, this);

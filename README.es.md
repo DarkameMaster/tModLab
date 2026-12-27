@@ -7,7 +7,7 @@ Pruebas automáticas para mods de tModLoader **en el juego real**, pensadas para
 ## Qué hace
 
 - **Una sola orden**: compila una copia de tu mod, abre un tModLoader aparte, crea un personaje y un mundo de prueba, juega el escenario y da un veredicto.
-- **No toca tu juego**: carpeta de guardado propia, sin sonido, detrás de tus ventanas y sin quitarte el foco ni el ratón.
+- **No toca tu juego**: carpeta de guardado propia, sin sonido y sin ventana: el juego corre en un escritorio oculto de Windows, así que nada parpadea ni te quita el foco o el ratón. Con `--show` se ve.
 - **`smoke`**: prueba todos los objetos, NPC, bloques, paredes y efectos de cualquier mod sin escribir nada. Si uno congela o cierra el juego, dice cuál y sigue con el resto.
 - **Escenarios en JSON**: 35 operaciones (usar un objeto, crear enemigos, fabricar, pulsar la tecla de un mod, guardar y volver a entrar…) y sondas que leen cualquier dato del juego o del mod.
 - **Ve las excepciones que Terraria esconde**, con archivo y línea.

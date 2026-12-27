@@ -43,7 +43,19 @@ For an AI agent: "Read AGENTS.md in the tModLab folder and test my mod with it."
 
 ## Measured
 
-@@MEDIDAS@@
+Ryzen 9800X3D, RTX 5090, December 2026, tModLoader 2026.10, with `--fast`:
+
+| Mod | Content tried | Whole command | Result |
+|---|---|---|---|
+| Calamity (plus its music mod) | 4493 of 4554 | 98 s | 2 NPCs throw when they die alone |
+| Thorium | 3857 of 3879 | 55 s | clean |
+| JoJoStands | 463 of 464 | 21 s | 1 buff divides by zero when put on without its item |
+| DBZMODPORT | 247 of 249 | 16 s | clean |
+| FortniteItems | 140 of 140 | 19 s | clean |
+
+These findings were obtained by trying each piece alone. They are real exceptions in the mod's code, and may be impossible to reach in normal play. The pieces not tried are tiles that need something special to be placed; the report names them.
+
+Compiling and starting the game with a small mod takes about 10 s. A step in live mode answers in about 0.1 s plus its game time.
 
 ## Limits
 

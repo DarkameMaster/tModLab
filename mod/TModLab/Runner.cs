@@ -210,7 +210,7 @@ static class Runner
 			errors.Length > 0 ? ("INCONCLUSIVE", First(errors)) :
 			steps.Count < total ? ("INCONCLUSIVE", $"Only {steps.Count} of {total} steps ran.") :
 			checks == 0 ? ("INCONCLUSIVE", "No step checks anything. Add expect, wait_until, expect_always, expect_chat or smoke.") :
-			("PASS", checks == 1 ? (string)steps.First(x => (bool?)x["check"] == true)["detail"] : $"{checks} checks satisfied.");
+			("PASS", checks == 1 ? (string)steps.First(x => (bool?)x["check"] == true && (string)x["status"] == "ok")["detail"] : $"{checks} checks satisfied.");
 		result["verdict"] = v;
 		result["reason"] = why;
 		result["checks"] = checks;
@@ -267,8 +267,11 @@ static class Runner
 			Report.Event("step", (JObject)r.DeepClone());
 			if (failure is StepFail) {
 				Shots.Ask($"fail-step-{n + 1}", true);
+				bool idle = Idle;
+				Idle = true; // the picture takes two frames and must not move the game under the next checks
 				for (int i = 0; i < 30 && Shots.Busy; i++)
 					yield return Wait.Frame;
+				Idle = idle;
 			}
 			if (stop)
 				yield break;

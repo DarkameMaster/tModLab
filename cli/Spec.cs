@@ -28,18 +28,19 @@ static class Spec
 		}
 	}
 
-	/// <summary>A file holds one scenario, or {"scenarios":[...]}.</summary>
+	/// <summary>A file holds one scenario, a list of them, or {"scenarios":[...]}.</summary>
 	public static List<JsonObject> LoadScenarios(IEnumerable<string> paths) {
 		var list = new List<JsonObject>();
 		var problems = new List<string>();
 		foreach (string path in paths) {
 			string[] files = Directory.Exists(path) ? Directory.GetFiles(path, "*.json", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToArray() : File.Exists(path) ? new[] { path } : throw new LabException($"{path} does not exist.", Exit.Usage);
 			foreach (string file in files) {
-				var root = Parse(File.ReadAllText(file), file) as JsonObject ?? throw new LabException($"{file} must hold an object.", Exit.Usage);
-				var found = root["scenarios"] is JsonArray a ? a.Select(x => x.DeepClone()).ToArray() : new[] { root.DeepClone() };
+				var root = Parse(File.ReadAllText(file), file);
+				var many = root as JsonArray ?? (root as JsonObject)?["scenarios"] as JsonArray;
+				var found = many != null ? many.Select(x => x?.DeepClone()).ToArray() : new[] { root.DeepClone() };
 				foreach (var x in found) {
 					if (x is not JsonObject s) {
-						problems.Add($"{file}: a scenario must be an object.");
+						problems.Add($"{file}: a scenario must be an object with \"name\" and \"steps\". A file holds one, or a list of them.");
 						continue;
 					}
 					s.Remove("$schema");

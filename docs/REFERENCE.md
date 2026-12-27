@@ -174,6 +174,7 @@ Selects an item of the inventory and clicks with it, waiting for each use to fin
 - `aim` (position, optional): Where the cursor points. Default: 10 tiles in front.
 - `alt` (bool, default `false`): Right click (alternate use).
 - `allow_refusal` (bool, default `false`): Do not fail if the game refuses the use (no ammo, no mana, CanUseItem false).
+- `background` (bool, default `false`): Go to the next step as soon as the last use starts, instead of when it ends. For effects shorter than the use.
 
 ```json
 {"op":"use_item","item":"SampleMod/SampleBlaster","times":3,"aim":{"npc":"slime"}}
@@ -283,6 +284,7 @@ Crafts an item with the inventory and nearby stations. Fails if the recipe is no
 
 - `item` (item, **required**): Result.
 - `to_inventory` (bool, default `true`): Move the result from the cursor to the inventory.
+- `allow_refusal` (bool, default `false`): Do not fail if it cannot be crafted. Then check inventory[...] to prove that it was not.
 
 ```json
 {"op":"craft","item":"SampleMod/SampleBlaster"}

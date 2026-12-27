@@ -7,7 +7,12 @@ using System.Text.RegularExpressions;
 
 namespace TModLabCli;
 
-sealed record ModFile(string Name, string Tmod);
+sealed record ModFile(string Name, string Tmod)
+{
+	/// <summary>The name becomes part of paths that get deleted and written, and it may come from a file somebody else made.</summary>
+	public static string Valid(string name) => Regex.IsMatch(name ?? "", @"^[\p{L}_][\p{L}\p{Nd}_]*$") ? name
+		: throw new LabException($"\"{name}\" cannot be the name of a mod. It must be the internal name: letters, digits and _. Use --name if the folder is called something else.", Exit.Usage);
+}
 
 /// <summary>
 /// One isolated laboratory: its own working folder (so its own game log) and its own save folder.
@@ -74,7 +79,7 @@ sealed class Lab : IDisposable
 	public ModFile Prepare(string path, string name, IReadOnlyList<ModFile> references, Action<string> say) {
 		path = Path.GetFullPath(path);
 		if (File.Exists(path) && path.EndsWith(".tmod", StringComparison.OrdinalIgnoreCase))
-			return new ModFile(TmodName(path), path);
+			return new ModFile(ModFile.Valid(TmodName(path)), path);
 		if (File.Exists(path) && path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) {
 			name ??= Path.GetFileNameWithoutExtension(path);
 			path = Path.GetDirectoryName(path);
@@ -85,6 +90,7 @@ sealed class Lab : IDisposable
 			var projects = Directory.GetFiles(path, "*.csproj");
 			name = projects.Length == 1 ? Path.GetFileNameWithoutExtension(projects[0]) : Path.GetFileName(path.TrimEnd('\\', '/'));
 		}
+		ModFile.Valid(name);
 		// tModLoader writes inside the folder it builds (compile_temp, localization files), so it gets a copy.
 		string copy = Path.Combine(Root, "src", name);
 		string tmod = Path.Combine(Built, name + ".tmod"), stamp = tmod + ".hash";
@@ -113,7 +119,7 @@ sealed class Lab : IDisposable
 		var err = p.StandardError.ReadToEndAsync();
 		var outp = p.StandardOutput.ReadToEndAsync();
 		if (!p.WaitForExit(300_000)) {
-			p.Kill(true);
+			Game.End(p);
 			throw new LabException($"Building {name} took more than 5 minutes.");
 		}
 		p.WaitForExit();
@@ -135,7 +141,7 @@ sealed class Lab : IDisposable
 		while (pending.Count > 0) {
 			string dir = pending.Pop();
 			foreach (string d in Directory.GetDirectories(dir))
-				if (!skipped.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
+				if (!skipped.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase) && new DirectoryInfo(d).LinkTarget == null)
 					pending.Push(d);
 			foreach (string f in Directory.GetFiles(dir))
 				yield return Path.GetRelativePath(root, f);
@@ -177,6 +183,7 @@ sealed class Lab : IDisposable
 
 	/// <summary>Looks for a mod among the Steam Workshop subscriptions. Only reads.</summary>
 	public static string FromWorkshop(string name) {
+		ModFile.Valid(name);
 		return Install.SteamLibraries().Select(l => Path.Combine(l, "steamapps", "workshop", "content", "1281930")).Where(Directory.Exists)
 			.SelectMany(d => Directory.GetFiles(d, name + ".tmod", SearchOption.AllDirectories))
 			.OrderByDescending(f => Version.TryParse(Path.GetFileName(Path.GetDirectoryName(f)), out var v) ? v : new Version(0, 0)).FirstOrDefault();
@@ -265,6 +272,7 @@ sealed class Game : IDisposable
 	readonly Lab lab;
 	readonly Stopwatch sinceUpdate = Stopwatch.StartNew(), sinceStart = Stopwatch.StartNew();
 	long updates = -1;
+	string phase;
 	bool behind;
 	public int Pid => process.Id;
 
@@ -286,8 +294,8 @@ sealed class Game : IDisposable
 			}
 			Behind();
 			var beat = Beat();
-			string phase = (string)beat?["phase"];
-			long now = (long?)beat?["updates"] ?? 0;
+			phase = (string)beat?["phase"] ?? phase; // null: it is being written, keep the last one
+			long now = (long?)beat?["updates"] ?? updates;
 			if (now != updates) {
 				updates = now;
 				sinceUpdate.Restart();
@@ -299,29 +307,19 @@ sealed class Game : IDisposable
 					return ("start", $"The game did not get to the menu in {startLimit.TotalSeconds:0} s. {Tail()}");
 			}
 			else if (sinceUpdate.Elapsed > (phase == "steps" ? TimeSpan.FromSeconds(25) : hangLimit))
-				return ("hang", $"The game has not advanced for {sinceUpdate.Elapsed.TotalSeconds:0} s (phase {phase}, scenario {beat["scenario"]}, step {beat["step"]}): an endless loop or a lock.");
+				return ("hang", $"The game has not advanced for {sinceUpdate.Elapsed.TotalSeconds:0} s (phase {phase}, scenario {beat?["scenario"]}, step {beat?["step"]}): an endless loop or a lock.");
 			if (watch.Elapsed > limit)
 				return ("limit", $"It did not finish in {limit.TotalSeconds:0} s (phase {phase}, scenario {beat?["scenario"]}, step {beat?["step"]}).");
 			Thread.Sleep(150);
 		}
 	}
 
-	string LogText() {
-		try {
-			using var s = new FileStream(lab.Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-			return new StreamReader(s).ReadToEnd();
-		}
-		catch (IOException) {
-			return "";
-		}
-	}
+	string LogText() => Files.Text(lab.Log) ?? "";
 
 	/// <summary>What .NET prints when it dies: the exception or the FailFast message, and where.</summary>
 	string LastWords() {
 		string file = Path.Combine(run, "stderr.log");
-		if (!File.Exists(file))
-			return null;
-		var lines = File.ReadAllLines(file).SkipWhile(l => !Regex.IsMatch(l, "^(Unhandled exception|Process terminated|Fatal error|Stack overflow)")).Take(12).ToArray();
+		var lines = (Files.Text(file) ?? "").Split('\n').Select(l => l.TrimEnd()).SkipWhile(l => !Regex.IsMatch(l, "^(Unhandled exception|Process terminated|Fatal error|Stack overflow)")).Take(12).ToArray();
 		return lines.Length > 0 ? string.Join("\n", lines) : null;
 	}
 
@@ -354,13 +352,21 @@ sealed class Game : IDisposable
 	[DllImport("user32.dll")]
 	static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int t, uint flags);
 
+	/// <summary>Closes a process that this tool started, with its children.</summary>
+	public static void End(Process p) {
+		try {
+			p.Kill(true);
+		}
+		catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { } // it was already closing
+		p.WaitForExit(10000);
+	}
+
 	/// <summary>Leaves the game running (live mode).</summary>
 	public void Release() => process.Dispose();
 
 	public void Dispose() {
 		if (!process.WaitForExit(File.Exists(Path.Combine(run, "done.json")) ? 8000 : 0)) {
-			process.Kill(true);
-			process.WaitForExit(10000);
+			End(process);
 		}
 		try {
 			if (File.Exists(lab.Log))
@@ -375,11 +381,22 @@ static class Files
 {
 	public static readonly System.Text.Json.JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver() };
 
+	/// <summary>Reads without getting in the way of the game, which may be writing or replacing the file. Null if it is not there.</summary>
+	public static string Text(string file) {
+		try {
+			using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+			return new StreamReader(s).ReadToEnd();
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+			return null;
+		}
+	}
+
 	public static JsonNode Read(string file) {
 		try {
-			return File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) : null;
+			return Text(file) is { Length: > 0 } text ? JsonNode.Parse(text) : null;
 		}
-		catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException) {
+		catch (System.Text.Json.JsonException) {
 			return null; // being written
 		}
 	}

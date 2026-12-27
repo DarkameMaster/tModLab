@@ -22,7 +22,7 @@ All commands: `tmodlab.cmd <command>` on Windows, `sh tmodlab.sh <command>` else
 5. To explore, use live mode: `up --mod <folder>`, then as many `do '<json>'` as you want (about 0.1 s each plus game time; the world is frozen between orders), then `down`. After editing the code: `down`, `up`.
 6. Prove that your test can fail: break the feature on purpose, or run the scenario before writing the fix, and see FAIL.
 
-Fewer game starts are cheaper: put many scenarios in one `run`. Each gets a new character and a new world. Static fields of the mod survive from one scenario to the next.
+Fewer game starts are cheaper: put many scenarios in one `run`. A file holds one scenario or a list of them, `[{...}, {...}]`, and `run` takes several files and folders. Each gets a new character and a new world. Static fields of the mod survive from one scenario to the next.
 
 ## A scenario
 
@@ -40,11 +40,14 @@ Fewer game starts are cheaper: put many scenarios in one `run`. Each gets a new 
 ```
 
 - Positions are in tiles. `dx`/`dy` are relative to the player's feet; `dy` negative is up. Times are in ticks, 60 per second.
-- The world is flat by default: grassless dirt from the player's feet down, midday, no natural spawns. The player starts with exactly the items you list.
+- The world is flat by default: `dy: 0` is the row of air where the player stands and where furniture goes, `dy: 1` is the first row of dirt. Midday, no natural spawns. The player starts with exactly the items you list.
 - Names: vanilla content by its internal name (`BlueSlime`, `OnFire`, `WorkBenches`), mod content as `ModName/ClassName`. A wrong name gives suggestions.
 - `expect` failures are noted and the scenario goes on. A failed `wait_until` or action stops it. Every failure leaves a screenshot.
 - Prefer `wait_until` over `wait` + `expect`: it does not depend on exact timing.
-- `use_item` presses the real button, so mana, ammo, `CanUseItem` and cooldowns apply. If the weapon must refuse, add `"allow_refusal": true` and check that nothing happened.
+- `use_item` presses the real button, so mana, ammo, `CanUseItem` and cooldowns apply. If the weapon must refuse, add `"allow_refusal": true` and check that nothing happened. The same works in `craft`.
+
+- `use_item` returns when the use has finished, about half a second later. For something shorter (a debuff of a few ticks), add `"background": true` and follow with `wait_until`, which looks on every tick.
+- Test the edges, not only a comfortable number: 1 and not only 7, exactly half life, the 5th shot and also the 4th and the 6th.
 
 `ops` prints every operation and probe with an example; `ops <name>` prints one. `schema` prints the JSON schema. `validate <file>` checks a scenario without opening the game.
 
@@ -59,11 +62,22 @@ Probes reach fields and properties, private ones too:
 
 `set` writes them, `call` runs a static method, `mod_call` uses `Mod.Call`, `command` runs a chat command, and `control` holds keys, mod keybinds included (`"MyMod/Dash"`).
 
+## The report
+
+The text output has the verdict, the first reason, every other failure and what you asked for with `log`. `--json` prints everything, and the same goes to `report.json` in the folder shown at the end (`--out <folder>` to choose it):
+
+```
+verdict, exit_code, seconds, folder, log_errors
+scenarios[]: name, verdict, reason, ticks, chat[], screenshots[]
+  steps[]: n, op, status (ok | fail | error), detail, actual, tick
+  exceptions[]: type, message, where, handled_by_mod, count, step, stack
+```
+
 ## Exceptions
 
-Terraria hides many exceptions: the player only sees an item that does nothing. The lab sees them all. An exception that leaves the mod's code makes the scenario FAIL even if every check passed, with type, file, line and stack. An exception that the mod catches itself is listed with `handled_by_mod: true` and does not count.
+Terraria hides many exceptions: the player only sees an item that does nothing. The lab sees them all. An exception that leaves the mod's code makes the scenario FAIL even if every check passed, with type, file, line and stack. An exception that the mod catches itself is listed with `handled_by_mod: true` and does not count. So is one that ends inside a `Task` that nobody awaits: look at that list if your mod uses `async`.
 
-In `smoke`, NPCs that are parts of a boss are spawned alone, without the boss. An exception there is real, but may be impossible in normal play: check before you "fix" it.
+In `smoke`, NPCs that are parts of a boss are spawned alone, without the boss. An exception there is real, but may be impossible in normal play: check before you "fix" it. The same goes for a buff put on without the item that normally gives it. Tiles are tried on the ground, on a wall, under a ceiling, against a side, in a doorway and on a table; those that need something else are listed in `untested`.
 
 ## Limits you must tell the user about
 

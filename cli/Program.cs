@@ -98,6 +98,14 @@ static class Program
 				Console.Error.WriteLine($"{kind}: {e.Message}");
 			return e.Code;
 		}
+		catch (Exception e) {
+			// Never let a problem of the tool look like a verdict about the mod.
+			if (Has("json"))
+				Console.WriteLine(new JsonObject { ["verdict"] = "LAB_ERROR", ["exit_code"] = Exit.Lab, ["reason"] = e.ToString() }.ToJsonString(pretty));
+			else
+				Console.Error.WriteLine($"LAB_ERROR: {e}");
+			return Exit.Lab;
+		}
 	}
 
 	static int Print(string s) {
@@ -204,7 +212,8 @@ static class Program
 			foreach (string r in Lab.References(Path.GetFullPath(p)))
 				Reference(r);
 			var m = lab.Prepare(p, paths.Count == 1 ? Get("name") : null, extra.Concat(tested).ToList(), Say);
-			known.Add(m.Name);
+			if (!known.Add(m.Name))
+				throw new LabException($"The mod {m.Name} is there twice.", Exit.Usage);
 			tested.Add(m);
 			string source = Path.GetFullPath(p);
 			origin[Path.Combine(lab.Root, "src", m.Name)] = File.Exists(source) ? Path.GetDirectoryName(source) : source;
@@ -212,7 +221,14 @@ static class Program
 		return (extra.Concat(tested).ToList(), tested.Select(m => m.Name).ToList());
 	}
 
-	static List<ModFile> WithLabMod(Lab lab, List<ModFile> mods) => mods.Prepend(lab.Prepare(Path.Combine(Install.Repo, "mod", "TModLab"), null, Array.Empty<ModFile>(), Say)).ToList();
+	static List<ModFile> WithLabMod(Lab lab, List<ModFile> mods) {
+		try {
+			return mods.Prepend(lab.Prepare(Path.Combine(Install.Repo, "mod", "TModLab"), null, Array.Empty<ModFile>(), Say)).ToList();
+		}
+		catch (LabException e) when (e.Code == Exit.Build) {
+			throw new LabException($"The lab's own mod does not compile with this tModLoader ({Install.TmlVersion}). This is not about your mod.\n{e.Message}");
+		}
+	}
 
 	static int Build() {
 		using var lab = Open();
@@ -375,6 +391,13 @@ static class Program
 			return;
 		string v = (string)r["verdict"];
 		Console.WriteLine($"{v,-12} {r["name"]}{(r["seconds"] != null ? $" ({r["seconds"]} s)" : "")}: {Original((string)r["reason"])}");
+		// What was asked for with log, and every failure when there are several.
+		var failed = r["steps"].AsArray().Where(s => (string)s["status"] is "fail" or "error").ToArray();
+		foreach (var s in r["steps"].AsArray())
+			if ((string)s["op"] == "log" && (string)s["status"] == "ok")
+				Console.WriteLine($"  log    step {s["n"]}: {s["detail"]}");
+			else if (failed.Length > 1 && failed.Take(15).Contains(s))
+				Console.WriteLine($"  {s["status"],-6} step {s["n"]} ({s["op"]}): {Original((string)s["detail"])}");
 	}
 
 	/// <summary>Paths of the copy that was compiled become the paths of the person's own files.</summary>
@@ -485,12 +508,14 @@ static class Program
 		Say("Starting the game...");
 		var (w, h) = Size();
 		var game = lab.Start(run, all, Get("configs"), w, h, Has("sound"), true);
+		// Noted at once: if this command is interrupted, "down" still finds the game.
+		Files.Write(SessionFile(lab.Root), new JsonObject { ["pid"] = game.Pid, ["started"] = Process.GetProcessById(game.Pid).StartTime.Ticks, ["run"] = run });
 		var (kind, detail) = game.Until(() => (string)game.Beat()?["phase"] == "waiting", TimeSpan.FromSeconds(700), TimeSpan.FromSeconds(300), TimeSpan.FromSeconds(60));
 		if (kind != null) {
 			game.Dispose();
+			File.Delete(SessionFile(lab.Root));
 			throw new LabException(detail, kind == "load" ? Exit.Fail : Exit.Lab);
 		}
-		Files.Write(SessionFile(lab.Root), new JsonObject { ["pid"] = game.Pid, ["started"] = Process.GetProcessById(game.Pid).StartTime.Ticks, ["run"] = run });
 		game.Release();
 		Say($"The game is open and {(Has("running") ? "running" : "frozen")}, in a new flat world. Now: tmodlab do '{{\"op\":\"log\",\"probe\":\"player.life\"}}'. Close it with: tmodlab down");
 		if (Has("json"))
@@ -548,8 +573,7 @@ static class Program
 		var (game, run, root) = Current();
 		Files.Write(Path.Combine(run, "inbox", "00000000000000000000.json"), new JsonObject { ["quit"] = true });
 		if (!game.WaitForExit(15000)) {
-			game.Kill(true);
-			game.WaitForExit(10000);
+			Game.End(game);
 		}
 		File.Delete(SessionFile(root));
 		Say("Closed.");

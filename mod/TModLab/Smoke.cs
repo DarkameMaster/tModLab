@@ -5,6 +5,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -27,6 +28,7 @@ static class Smoke
 		string resume = (string)a["resume_after"];
 		var problems = a["known"] as JArray is { } known ? (JArray)known.DeepClone() : new JArray();
 		var counts = new JObject();
+		untested.Clear();
 		Vector2 home = Main.LocalPlayer.position;
 		bool god = LabPlayer.God;
 		LabPlayer.God = true;
@@ -78,12 +80,17 @@ static class Smoke
 		LabPlayer.God = god;
 		r["tried"] = counts;
 		r["problems"] = problems;
-		if (tried == 0)
-			throw new StepError($"{name} has no content of the kinds asked for.");
+		r["untested"] = new JArray(untested);
+		if (tried == untested.Count)
+			throw new StepError($"{name} has no content of the kinds asked for, or none of it could be tried.");
+		tried -= untested.Count;
+		string rest = untested.Count == 0 ? "" : $". Not tried: {untested.Count} tile(s) that need something special to be placed";
 		if (problems.Count > 0)
-			throw new StepFail($"{problems.Count} of {tried} pieces of content have problems: {string.Join("; ", problems.Take(12).Select(p => $"{p["content"]} ({p["problem"]})"))}");
-		r["detail"] = $"{tried} pieces of content tried without exceptions";
+			throw new StepFail($"{problems.Count} of {tried} pieces of content have problems: {string.Join("; ", problems.Take(12).Select(p => $"{p["content"]} ({p["problem"]})"))}{rest}");
+		r["detail"] = $"{tried} pieces of content tried without exceptions{rest}";
 	}
+
+	static readonly System.Collections.Generic.List<string> untested = new();
 
 	static void Clean(Vector2 home) {
 		LabInput.Reset();
@@ -162,20 +169,64 @@ static class Smoke
 			yield return Wait.Tick;
 	}
 
+	/// <summary>Leaves the test spot as a flat world has it: whatever cannot be broken must not get in the way of the next tile.</summary>
+	static void Ground(Point at) {
+		foreach (var id in TileEntity.ByPosition.Keys.Where(k => Math.Abs(k.X - at.X) <= 12 && Math.Abs(k.Y - at.Y) <= 14).ToArray())
+			TileEntity.ByPosition.Remove(id, out _);
+		for (int x = at.X - 10; x <= at.X + 10; x++)
+			for (int y = at.Y - 12; y <= at.Y + 6; y++) {
+				Tile t = Main.tile[x, y];
+				t.ClearEverything();
+				if (y > at.Y) {
+					t.HasTile = true;
+					t.TileType = TileID.Dirt;
+				}
+			}
+		WorldGen.RangeFrame(at.X - 11, at.Y - 13, at.X + 11, at.Y + 7);
+	}
+
 	static IEnumerator PlaceBreak(int type, int ticks) {
-		Point at = (Place.Feet / 16f).ToPoint() + new Point(6, 0);
-		WorldGen.PlaceTile(at.X, at.Y, type, true, false, Main.myPlayer);
-		if (!Main.tile[at.X, at.Y].HasTile)
-			yield break; // it needs other support: not a fault
+		Point floor = (Place.Feet / 16f).ToPoint() + new Point(14, 0), at = floor;
+		// On the ground, on a wall, hanging from a ceiling, against a side, in a doorway and on a table.
+		for (int way = 0; way < 6; way++) {
+			Ground(floor);
+			at = floor + new Point(0, way is 0 or 4 ? 0 : way == 2 ? -5 : way == 5 ? -2 : -4);
+			if (way == 1) {
+				for (int x = -6; x <= 6; x++)
+					for (int y = -9; y <= 0; y++)
+						Main.tile[floor.X + x, floor.Y + y].WallType = WallID.Stone;
+			}
+			if (way == 2)
+				for (int x = -6; x <= 6; x++)
+					Solid(floor.X + x, floor.Y - 6);
+			if (way == 3)
+				for (int y = -9; y <= 0; y++)
+					Solid(floor.X - 1, floor.Y + y);
+			if (way == 4)
+				Solid(floor.X, floor.Y - 3);
+			if (way == 5)
+				WorldGen.PlaceTile(floor.X, floor.Y, TileID.Tables, true, false, Main.myPlayer);
+			WorldGen.PlaceTile(at.X, at.Y, type, true, false, Main.myPlayer);
+			if (Main.tile[at.X, at.Y].HasTile)
+				break;
+		}
+		if (!Main.tile[at.X, at.Y].HasTile) {
+			untested.Add(TModLab.Names.Tile(type)); // it needs something else: not a fault, and not a test either
+			Ground(floor);
+			yield break;
+		}
 		for (int i = 0; i < Math.Min(ticks, 20); i++)
 			yield return Wait.Tick;
 		TileLoader.MouseOver(at.X, at.Y);
 		WorldGen.KillTile(at.X, at.Y);
 		yield return Wait.Tick;
-		for (int x = -5; x <= 5; x++)
-			for (int y = -9; y <= 0; y++)
-				if (Main.tile[at.X + x, at.Y + y].HasTile)
-					WorldGen.KillTile(at.X + x, at.Y + y, false, false, true);
+		Ground(floor);
+	}
+
+	static void Solid(int x, int y) {
+		Tile t = Main.tile[x, y];
+		t.HasTile = true;
+		t.TileType = TileID.Stone;
 	}
 
 	static IEnumerator Wall(int type) {

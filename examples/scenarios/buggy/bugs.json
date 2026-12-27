@@ -56,6 +56,39 @@
       "steps": [{ "op": "expect", "probe": "player.life", "is": ">", "value": 0 }, { "op": "expect", "probe": "npc[BlueSlim].life", "value": 1 }]
     },
     {
+      "name": "not-a-bug-dotnet-handles-it",
+      "description": ".NET throws and catches inside a call of the mod.",
+      "expect_verdict": "PASS",
+      "player": { "items": ["BuggyMod/AskingRod"] },
+      "steps": [
+        { "op": "use_item", "item": "BuggyMod/AskingRod" },
+        { "op": "wait", "ticks": 20 },
+        { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    },
+    {
+      "name": "not-a-bug-awaited-task",
+      "description": "The exception of a task is handled where it is awaited.",
+      "expect_verdict": "PASS",
+      "player": { "items": ["BuggyMod/AwaitingRod"] },
+      "steps": [
+        { "op": "use_item", "item": "BuggyMod/AwaitingRod" },
+        { "op": "wait", "ticks": 20 },
+        { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    },
+    {
+      "name": "bug-rethrow",
+      "description": "A catch that throws again does not handle anything.",
+      "expect_verdict": "FAIL",
+      "player": { "items": ["BuggyMod/RethrowingRod"] },
+      "steps": [
+        { "op": "use_item", "item": "BuggyMod/RethrowingRod" },
+        { "op": "wait", "ticks": 20 },
+        { "op": "expect", "probe": "player.life", "is": ">", "value": 0 }
+      ]
+    },
+    {
       "name": "bug-freeze",
       "expect_verdict": "FAIL",
       "player": { "items": ["BuggyMod/FreezingBell"] },

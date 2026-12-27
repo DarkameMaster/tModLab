@@ -35,6 +35,8 @@
       "player": { "items": [{ "item": "Gel", "stack": 5 }, { "item": "Wood", "stack": 10 }] },
       "steps": [
         { "op": "expect", "probe": "recipe[SampleMod/SampleBlaster]", "value": 1 },
+        { "op": "craft", "item": "SampleMod/SampleBlaster", "allow_refusal": true },
+        { "op": "expect", "probe": "inventory[SampleMod/SampleBlaster]", "value": 0, "message": "crafted without a workbench" },
         { "op": "place_tile", "tile": "WorkBenches", "at": { "dx": 2 } },
         { "op": "craft", "item": "SampleMod/SampleBlaster" },
         { "op": "expect", "probe": "inventory[SampleMod/SampleBlaster]", "value": 1 },

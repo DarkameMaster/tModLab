@@ -91,3 +91,60 @@ public class DeadlyHorn : ModItem
 		return true;
 	}
 }
+
+/// <summary>Not a bug: .NET throws and catches inside the call, the mod only gets "false".</summary>
+public class AskingRod : ModItem
+{
+	public override string Texture => $"Terraria/Images/Item_{ItemID.AmethystStaff}";
+	public override void SetDefaults() {
+		Item.width = Item.height = 32;
+		Item.useTime = Item.useAnimation = 20;
+		Item.useStyle = ItemUseStyleID.Shoot;
+	}
+	public override bool? UseItem(Player player) {
+		System.ComponentModel.TypeDescriptor.GetConverter(typeof(int)).IsValid("not a number");
+		return true;
+	}
+}
+
+/// <summary>Not a bug: it fails inside a task, and whoever awaits the task handles it.</summary>
+public class AwaitingRod : ModItem
+{
+	public override string Texture => $"Terraria/Images/Item_{ItemID.AmethystStaff}";
+	public override void SetDefaults() {
+		Item.width = Item.height = 32;
+		Item.useTime = Item.useAnimation = 20;
+		Item.useStyle = ItemUseStyleID.Shoot;
+	}
+	public override bool? UseItem(Player player) {
+		_ = Ask();
+		return true;
+	}
+
+	static async System.Threading.Tasks.Task Ask() {
+		try {
+			await System.Threading.Tasks.Task.Run(() => int.Parse("not a number"));
+		}
+		catch (FormatException) { }
+	}
+}
+
+/// <summary>Bug: it catches the exception only to let it go again.</summary>
+public class RethrowingRod : ModItem
+{
+	public override string Texture => $"Terraria/Images/Item_{ItemID.AmethystStaff}";
+	public override void SetDefaults() {
+		Item.width = Item.height = 32;
+		Item.useTime = Item.useAnimation = 20;
+		Item.useStyle = ItemUseStyleID.Shoot;
+	}
+	public override bool? UseItem(Player player) {
+		try {
+			int.Parse("not a number");
+		}
+		catch (FormatException) {
+			throw;
+		}
+		return true;
+	}
+}

@@ -73,9 +73,9 @@ static class Report
 		Event("chat", new JObject { ["text"] = text });
 	}
 
-	internal static bool ChatHas(string text) {
+	internal static string ChatLine(string text) {
 		lock (ChatLines)
-			return ChatLines.Any(l => l.Contains(text, StringComparison.OrdinalIgnoreCase));
+			return ChatLines.LastOrDefault(l => l.Contains(text, StringComparison.OrdinalIgnoreCase));
 	}
 
 	internal static JToken Json(object v) {
@@ -94,7 +94,7 @@ static class Report
 			case Projectile p: return p.active ? Names.Projectile(p.type) : "<inactive projectile>";
 			case System.Collections.ICollection c when c.Count <= 64: return new JArray(c.Cast<object>().Select(Json));
 			case System.Collections.ICollection c: return $"<{v.GetType().Name}, {c.Count} elements>";
-			default: return v.ToString();
+			default: return Probe.Number(v, out double number) ? Math.Round(number, 4) : v.ToString();
 		}
 	}
 }

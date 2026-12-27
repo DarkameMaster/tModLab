@@ -17,7 +17,7 @@ static class Faults
 {
 	internal sealed class Fault
 	{
-		internal string Mod, Type, Message, Where, Stack, Step;
+		internal string Key, Mod, Type, Message, Where, Stack, Step;
 		internal bool Handled;
 		internal int Count;
 		internal long Tick;
@@ -29,6 +29,8 @@ static class Faults
 	static Dictionary<Assembly, string> watched = new();
 	[ThreadStatic] static bool busy;
 	[ThreadStatic] static Exception last;
+	[ThreadStatic] static Fault lastFault;
+	[ThreadStatic] static HashSet<(MethodBase, int)> spent; // the handlers that already had it: after a rethrow the trace still shows them
 
 	internal static void Start() => AppDomain.CurrentDomain.FirstChanceException += Catch;
 	internal static void Stop() => AppDomain.CurrentDomain.FirstChanceException -= Catch;
@@ -60,7 +62,7 @@ static class Faults
 
 	static void Catch(object sender, FirstChanceExceptionEventArgs args) {
 		var map = watched;
-		if (busy || map.Count == 0 || ReferenceEquals(args.Exception, last))
+		if (busy || map.Count == 0 || ReferenceEquals(args.Exception, last) && lastFault is { Handled: false })
 			return;
 		busy = true;
 		try {
@@ -68,7 +70,12 @@ static class Faults
 			// tModLoader logs each exception from a handler like this one, and that handler throws some of its own inside.
 			if (frames.Any(f => f.GetMethod() is { Name: "FirstChanceExceptionHandler" } h && h.DeclaringType == typeof(Logging)))
 				return;
-			last = args.Exception; // a rethrow of the same object is the same fault
+			// The same object again is a rethrow: what a "catch" of the mod had taken may now escape from it.
+			Fault again = ReferenceEquals(args.Exception, last) ? lastFault : null;
+			last = args.Exception;
+			lastFault = null;
+			if (again == null)
+				spent = new();
 			string mod = null;
 			StackFrame own = null;
 			bool handled = false, resolved = false;
@@ -82,24 +89,33 @@ static class Faults
 					own = frame;
 					mod = owner;
 				}
-				if (!resolved && Catches(method, frame.GetILOffset(), args.Exception)) {
+				if (!resolved && method.DeclaringType != typeof(System.Threading.ExecutionContext) && Catches(method, frame.GetILOffset(), args.Exception)) { // that class always throws it again
+					if (own == null)
+						return; // .NET or the game threw it and took care of it, below the mod: nothing went wrong
 					resolved = true; // the nearest handler decides
-					handled = ours;
+					// A Task keeps the exception for whoever awaits it, and there it is thrown again.
+					handled = ours || method.DeclaringType?.Namespace == "System.Threading.Tasks";
 				}
 			}
-			if (own == null)
+			if (own == null || again != null && handled)
 				return;
 			var m = own.GetMethod();
 			string where = $"{m.DeclaringType?.FullName}.{m.Name}" + (own.GetFileName() != null ? $" ({own.GetFileName()}:{own.GetFileLineNumber()})" : "");
 			string key = args.Exception.GetType().FullName + "|" + where + "|" + handled;
 			lock (All) {
+				if (again != null && --again.Count == 0) {
+					All.Remove(again);
+					seen.Remove(again.Key);
+				}
 				if (seen.TryGetValue(key, out var old)) {
 					old.Count++;
+					lastFault = old;
 					return;
 				}
-				var fault = new Fault { Mod = mod, Type = args.Exception.GetType().FullName, Message = args.Exception.Message, Where = where, Handled = handled, Count = 1, Tick = Report.Ticks, Step = Report.Step, Stack = string.Join("\n", frames.Take(18).Select(f => f.ToString().Trim())) };
+				var fault = new Fault { Key = key, Mod = mod, Type = args.Exception.GetType().FullName, Message = args.Exception.Message, Where = where, Handled = handled, Count = 1, Tick = Report.Ticks, Step = Report.Step, Stack = string.Join("\n", frames.Take(18).Select(f => f.ToString().Trim())) };
 				seen[key] = fault;
 				All.Add(fault);
+				lastFault = fault;
 				Report.Event("exception", fault.Json());
 			}
 		}
@@ -116,8 +132,12 @@ static class Faults
 			foreach (var c in method.GetMethodBody()?.ExceptionHandlingClauses ?? Array.Empty<ExceptionHandlingClause>()) {
 				if (offset < c.TryOffset || offset >= c.TryOffset + c.TryLength)
 					continue;
-				if (c.Flags == ExceptionHandlingClauseOptions.Filter || c.Flags == ExceptionHandlingClauseOptions.Clause && (c.CatchType == null || c.CatchType.IsInstanceOfType(e)))
+				if (spent.Contains((method, c.HandlerOffset)))
+					continue;
+				if (c.Flags == ExceptionHandlingClauseOptions.Filter || c.Flags == ExceptionHandlingClauseOptions.Clause && (c.CatchType == null || c.CatchType.IsInstanceOfType(e))) {
+					spent.Add((method, c.HandlerOffset));
 					return true;
+				}
 			}
 		}
 		catch (Exception) { } // dynamic methods have no readable body

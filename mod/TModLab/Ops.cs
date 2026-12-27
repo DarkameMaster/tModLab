@@ -90,14 +90,15 @@ static class Ops
 
 	static IEnumerator Chat(JObject a, JObject r) {
 		string text = (string)a["text"];
-		bool absent = (bool?)a["absent"] ?? false, has = Report.ChatHas(text);
-		if (has == absent) {
+		bool absent = (bool?)a["absent"] ?? false;
+		string line = Report.ChatLine(text);
+		if (line != null == absent) {
 			string[] last;
 			lock (Report.ChatLines)
 				last = Report.ChatLines.TakeLast(5).ToArray();
-			throw new StepFail(absent ? $"The chat shows \"{text}\"." : $"The chat does not show \"{text}\". Last lines: {(last.Length == 0 ? "none" : string.Join(" | ", last))}");
+			throw new StepFail(absent ? $"The chat shows \"{line}\"." : $"The chat does not show \"{text}\". Last lines: {(last.Length == 0 ? "none" : string.Join(" | ", last))}");
 		}
-		r["detail"] = absent ? $"\"{text}\" did not appear" : $"\"{text}\" appeared";
+		r["detail"] = absent ? $"\"{text}\" did not appear" : $"the chat shows \"{line}\"";
 		return null;
 	}
 
@@ -168,6 +169,11 @@ static class Ops
 			if (!began)
 				break;
 			used++;
+			if (n == times - 1 && (bool?)a["background"] == true) {
+				r["uses"] = used;
+				r["detail"] = $"{name} started use {used} of {times}";
+				yield break;
+			}
 			for (int i = 0; i < 1200 && (Me.itemAnimation > 0 || Me.channel); i++)
 				yield return Wait.Tick;
 			yield return Wait.Tick;
@@ -319,6 +325,10 @@ static class Ops
 		Me.AdjTiles(); // the game only looks for stations around while the inventory is open
 		Recipe.FindRecipes();
 		Recipe recipe = Enumerable.Range(0, Main.numAvailableRecipes).Select(i => Main.recipe[Main.availableRecipe[i]]).FirstOrDefault(x => x.createItem.type == type);
+		if (recipe == null && (bool?)a["allow_refusal"] == true) {
+			r["detail"] = "refused: not available here with what the player carries";
+			yield break;
+		}
 		if (recipe == null) {
 			var all = Main.recipe.Take(Recipe.numRecipes).Where(x => x.createItem.type == type && !x.Disabled).ToArray();
 			throw new StepFail(all.Length == 0 ? $"No recipe makes {a["item"]}." : $"{a["item"]} cannot be crafted here. It needs {string.Join(" or ", all.Select(x => string.Join(" + ", x.requiredItem.Select(i => $"{TModLab.Names.Item(i.type)} x{i.stack}")) + (x.requiredTile.Count > 0 ? " at " + string.Join(", ", x.requiredTile.Select(TModLab.Names.Tile)) : "")))}.");
@@ -430,7 +440,7 @@ static class Ops
 				first = p;
 		}
 		if (placed < total)
-			throw new StepFail($"{a["tile"]}: {placed} of {total} placed; the first refused is {first.X},{first.Y} ({(Main.tile[first.X, first.Y].HasTile ? "occupied by " + TModLab.Names.Tile(Main.tile[first.X, first.Y].TileType) : "the game does not allow it there: support, size or CanPlace")}).");
+			throw new StepFail($"{a["tile"]}: {placed} of {total} placed; the first refused is at dx {first.X - (int)(Me.Center.X / 16)}, dy {first.Y - (int)((Me.Bottom.Y - 8) / 16)} ({(Main.tile[first.X, first.Y].HasTile ? "occupied by " + TModLab.Names.Tile(Main.tile[first.X, first.Y].TileType) : "the game does not allow it there: nothing to stand on, no room, or CanPlace said no; furniture on the ground goes at dy 0")}).");
 		r["detail"] = $"{placed} placed";
 		return null;
 	}

@@ -467,6 +467,11 @@
      "type": "bool",
      "doc": "Do not fail if the game refuses the use (no ammo, no mana, CanUseItem false).",
      "default": false
+    },
+    "background": {
+     "type": "bool",
+     "doc": "Go to the next step as soon as the last use starts, instead of when it ends. For effects shorter than the use.",
+     "default": false
     }
    },
    "example": {
@@ -684,6 +689,11 @@
      "type": "bool",
      "doc": "Move the result from the cursor to the inventory.",
      "default": true
+    },
+    "allow_refusal": {
+     "type": "bool",
+     "doc": "Do not fail if it cannot be crafted. Then check inventory[...] to prove that it was not.",
+     "default": false
     }
    },
    "example": {
